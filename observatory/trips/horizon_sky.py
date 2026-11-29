@@ -89,10 +89,14 @@ def calculate(eph, ts, place, terrain, when, selected):
             target = Star(ra_hours=star['ra'], dec_degrees=star['dec'],
                           ra_mas_per_year=star['pmra'], dec_mas_per_year=star['pmdec'])
         rise = next_clear(observer, ts, target, place, terrain, when)
+    light = None
+    if rise:
+        sun_height, _ = position(observer.at(ts.from_datetime(rise)), eph['sun'])
+        light = 'daylight' if sun_height >= 0 else 'twilight' if sun_height > -18 else 'dark'
     return {'time': iso(when), 'localTime': local_stamp(when, place['timezone']),
             'stars': dots, 'objects': objects, 'targets': targets,
             'selected': chosen, 'nextClear': local_stamp(rise, place['timezone']) if rise else None,
-            'sunAltitude': objects[0]['el'], 'terrainLoaded': terrain is not None}
+            'nextClearLight': light, 'sunAltitude': objects[0]['el'], 'terrainLoaded': terrain is not None}
 
 
 def main():

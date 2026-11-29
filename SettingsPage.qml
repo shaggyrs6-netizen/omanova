@@ -14,6 +14,9 @@ ColumnLayout {
     readonly property bool trial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && sky.fixture
     readonly property var preferences: sky.data?.settings ?? ({ profiles: [], online: false, weather: false })
     readonly property bool busy: sky.settingsWorker.running
+    readonly property var orbitalPause: sky.data?.orbitalPause
+    readonly property double orbitalResumeTime: Date.parse(orbitalPause?.resumeAfter ?? "")
+    readonly property bool orbitalCooldown: Number.isFinite(orbitalResumeTime) && sky.now < orbitalResumeTime
     readonly property int gutter: compact ? 0 : 22
     property int sectionIndex: 1
     readonly property var sections: [
@@ -477,6 +480,36 @@ ColumnLayout {
                         Action {text:qsTr("Refresh now");onClicked:page.sky.run(["refresh"])}
                     }
                     Copy {text:qsTr("Choose which sources can fetch new data.");color:App.Palette.muted}
+                    Copy {
+                        visible: page.orbitalPause?.paused === true
+                        text: visible ? qsTr("CelesTrak paused · %1 · %2").arg(page.orbitalPause.error).arg(page.orbitalPause.source) : ""
+                        color: App.Palette.warning
+                        font.bold: true
+                    }
+                    Copy {
+                        visible: page.orbitalPause?.paused === true
+                        text: page.orbitalCooldown ?
+                            qsTr("Cooldown until %1. Cached passes remain available to inspect.").arg(
+                                Qt.formatDateTime(new Date(page.orbitalResumeTime), "ddd d MMM · HH:mm:ss")) :
+                            qsTr("Check the service or request before resuming. Cached passes remain available to inspect.")
+                        color: App.Palette.muted
+                    }
+                    Flow {
+                        visible: page.orbitalPause?.paused === true
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Action {
+                            text: qsTr("Resume orbital updates")
+                            enabled: !!page.preferences.online && !page.busy && !page.sky.fixture &&
+                                page.sky.supports("resume-orbits") && Number.isFinite(page.orbitalResumeTime) &&
+                                !page.orbitalCooldown
+                            onClicked: page.sky.run(["resume-orbits"])
+                        }
+                        Action {
+                            text: qsTr("CelesTrak usage policy")
+                            onClicked: Qt.openUrlExternally("https://celestrak.org/usage-policy.php")
+                        }
+                    }
                     Repeater {
                         model:[
                             {key:"online",label:qsTr("Orbital elements"),detail:qsTr("CelesTrak receives no observing coordinates.")},

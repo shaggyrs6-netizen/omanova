@@ -1,7 +1,10 @@
 """Explicit local tools for Sky Finder. Nothing runs on page load."""
 import json
 import math
-from contextlib import closing
+from contextlib import closing, nullcontext
+import fcntl
+import hashlib
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 import re
@@ -9,6 +12,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from observatory.field.field import CAT, ROOT, point
@@ -16,11 +20,36 @@ from observatory.trips.terrain import combined_altitude
 from observatory.field.stellarium import focus
 
 
-def tool(name, arguments, timeout=8, input_text=None):
+def tool(name, arguments, timeout=8, input_text=None, cancelled=None):
     binary = shutil.which(name)
     if not binary:
         raise ValueError(f'{name} is unavailable. See the Sky Finder instrument setup in the README.')
     try:
+        if cancelled is not None:
+            # Stop waits for this writer to exit, then sends ABORT. Kill and
+            # reap an interrupted helper before releasing the motion lock.
+            deadline = monotonic() + timeout
+            if cancelled():
+                raise ValueError('Go To cancelled by Stop.')
+            with subprocess.Popen([binary, *arguments], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) as child:
+                try:
+                    while not cancelled():
+                        remaining = deadline - monotonic()
+                        if remaining <= 0:
+                            raise subprocess.TimeoutExpired(child.args, timeout)
+                        try:
+                            stdout, _ = child.communicate(timeout=min(0.05, remaining))
+                        except subprocess.TimeoutExpired:
+                            continue
+                        if child.returncode:
+                            raise subprocess.CalledProcessError(child.returncode, child.args)
+                        return stdout
+                    raise ValueError('Go To cancelled by Stop.')
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                        child.communicate()
         result = subprocess.run([binary, *arguments], capture_output=True, text=True,
                                 timeout=timeout, check=True, input=input_text)
     except subprocess.TimeoutExpired:
@@ -97,11 +126,43 @@ def pointing(target):
         return ra.hours % 24, dec.degrees
 
 
-def mount(action, request):
+def mount_directory():
+    # The launcher gives each window its own Quickshell IPC directory.
+    # Use the original desktop runtime when it is available.
+    root = os.environ.get('OMANOVA_WALLPAPER_RUNTIME') or os.environ.get('XDG_RUNTIME_DIR')
+    if not root:
+        raise ValueError('Mount commands need a local desktop session.')
+    directory = Path(root) / 'omanova-mount'
+    directory.mkdir(mode=0o700, exist_ok=True)
+    return directory
+
+
+def mount(action, request, *, interlock=None):
     device = request['device'].strip()
     if not re.fullmatch(r"[\w ()+/',:-]{1,80}", device):
         raise ValueError('Enter the exact INDI telescope device name.')
     base = ['-h', '127.0.0.1', '-p', '7624', '-t', '3']
+    request_id = request.get('requestId')
+    if request_id is not None and (not isinstance(request_id, str) or
+                                   not re.fullmatch(r'[0-9a-f-]{12,64}', request_id)):
+        raise ValueError('Invalid mount request ID.')
+    directory = interlock if interlock is not None else (
+        mount_directory() if action == 'stop' or request_id else None)
+    key = hashlib.sha256(device.encode()).hexdigest()
+    marker = directory/f'{key}-{request_id}.cancel' if directory and request_id else None
+    motion_lock = directory/f'{key}.lock' if directory else None
+    stop_signal = directory/f'{key}.stopped' if directory else None
+
+    def stop_generation():
+        try:
+            return stop_signal.stat().st_mtime_ns if stop_signal else None
+        except FileNotFoundError:
+            return None
+
+    initial_stop = stop_generation()
+
+    def cancelled():
+        return bool(marker and marker.exists()) or stop_generation() != initial_stop
 
     def get(prop):
         key = f'{device}.{prop}'
@@ -111,11 +172,16 @@ def mount(action, request):
                 return value
         raise ValueError('The INDI server did not return the expected telescope property.')
 
-    def set_prop(prop, value):
-        tool('indi_setprop', [*base, f'{device}.{prop}={value}'])
+    def set_prop(prop, value, **options):
+        tool('indi_setprop', [*base, f'{device}.{prop}={value}'], **options)
 
     if action == 'stop':
-        set_prop('TELESCOPE_ABORT_MOTION.ABORT', 'On')
+        if marker:
+            marker.touch(mode=0o600)
+        stop_signal.touch(mode=0o600)
+        with motion_lock.open('a') as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            set_prop('TELESCOPE_ABORT_MOTION.ABORT', 'On')
         return {'message': 'Stop request sent. Check that the mount has stopped.'}
     if get('CONNECTION.CONNECT') != 'On':
         raise ValueError('Connect and align the telescope in your INDI controller first.')
@@ -131,8 +197,16 @@ def mount(action, request):
     if target is None:
         raise ValueError('Select a deep-sky catalogue target first.')
     ra, dec = pointing(target)
-    set_prop('ON_COORD_SET.TRACK', 'On')
-    set_prop('EQUATORIAL_EOD_COORD.RA;DEC', f'{ra:.9f};{dec:.9f}')
+    with motion_lock.open('a') if motion_lock else nullcontext() as guard:
+        if guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+        options = {'cancelled': cancelled} if motion_lock else {}
+        if cancelled():
+            raise ValueError('Go To cancelled by Stop.')
+        set_prop('ON_COORD_SET.TRACK', 'On', **options)
+        if cancelled():
+            raise ValueError('Go To cancelled by Stop.')
+        set_prop('EQUATORIAL_EOD_COORD.RA;DEC', f'{ra:.9f};{dec:.9f}', **options)
     return {'message': f'Go To requested for {target["name"]}. Check movement in your INDI controller.'}
 
 
@@ -150,6 +224,8 @@ def main():
         elif action == 'solve':
             result = solve(request)
         elif action in ('position', 'goto', 'stop'):
+            if action == 'goto' and not request.get('requestId'):
+                raise ValueError('Go To requires an interruptible Observatory request.')
             result = mount(action, request)
         else:
             raise ValueError('Unknown instrument action.')

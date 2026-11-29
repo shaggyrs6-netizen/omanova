@@ -17,18 +17,36 @@ App.InstrumentCard {
     property string targetName: ""
     property string message: ""
     property string pending: ""
+    property string activeGoTo: ""
+    property string pendingStop: ""
+    property string stopMessage: ""
+    readonly property bool busy: task.running || stopJob.running
 
     function request(action) {
-        if (sample || task.running) return
+        if (sample || busy) return
+        activeGoTo = action === "goto" ? Date.now().toString(16) + "-" +
+            Math.floor(Math.random()*0x100000000).toString(16) : ""
+        stopMessage = ""
         pending = JSON.stringify({
             action: action, source: siteSource,
             path: action === "skyglow" ? atlasPath : filePath,
-            device: device.text, target: targetId, confirm: confirmed.checked
+            device: device.text, target: targetId, confirm: confirmed.checked,
+            requestId: activeGoTo || null
         }) + "\n"
         confirmed.checked = false
         message = "Working locally…"
         task.stdinEnabled = true
         task.running = true
+    }
+
+    function requestStop() {
+        if (sample || stopJob.running || !device.text.trim()) return
+        pendingStop = JSON.stringify({action: "stop", device: device.text,
+                                     requestId: activeGoTo || null}) + "\n"
+        confirmed.checked = false
+        stopMessage = qsTr("Requesting mount stop…")
+        stopJob.stdinEnabled = true
+        stopJob.running = true
     }
 
     onSiteSourceChanged: { message = ""; confirmed.checked = false }
@@ -54,8 +72,21 @@ App.InstrumentCard {
         onStarted: { write(tools.pending); tools.pending = ""; stdinEnabled = false }
         stdout: StdioCollector { id: output }
         onExited: function(code) {
+            tools.activeGoTo = ""
             try { tools.message = code === 0 ? JSON.parse(output.text).message : "Instrument request failed." }
             catch (error) { tools.message = "Instrument request failed." }
+        }
+    }
+
+    Process {
+        id: stopJob
+        command: task.command
+        environment: task.environment
+        onStarted: { write(tools.pendingStop); tools.pendingStop = ""; stdinEnabled = false }
+        stdout: StdioCollector { id: stopOutput }
+        onExited: function(code) {
+            try { tools.stopMessage = code === 0 ? JSON.parse(stopOutput.text).message : qsTr("Stop request failed. Check the mount.") }
+            catch (error) { tools.stopMessage = qsTr("Stop request failed. Check the mount.") }
         }
     }
 
@@ -72,8 +103,8 @@ App.InstrumentCard {
     Flow {
         Layout.fillWidth: true
         spacing: 8
-        App.ActionButton { text: "Choose atlas…"; enabled: !tools.sample && !task.running; onClicked: atlas.open() }
-        App.ActionButton { text: "Estimate skyglow"; enabled: !!tools.atlasPath && !task.running; onClicked: tools.request("skyglow") }
+        App.ActionButton { text: "Choose atlas…"; enabled: !tools.sample && !tools.busy; onClicked: atlas.open() }
+        App.ActionButton { text: "Estimate skyglow"; enabled: !!tools.atlasPath && !tools.busy; onClicked: tools.request("skyglow") }
     }
 
     Copy { visible: !!tools.atlasPath; text: tools.atlasPath.split("/").pop(); color: App.Palette.muted }
@@ -83,8 +114,8 @@ App.InstrumentCard {
     Flow {
         Layout.fillWidth: true
         spacing: 8
-        App.ActionButton { text: "Choose image…"; enabled: !tools.sample && !task.running; onClicked: image.open() }
-        App.ActionButton { text: "Solve locally"; enabled: !!tools.filePath && !task.running; onClicked: tools.request("solve") }
+        App.ActionButton { text: "Choose image…"; enabled: !tools.sample && !tools.busy; onClicked: image.open() }
+        App.ActionButton { text: "Solve locally"; enabled: !!tools.filePath && !tools.busy; onClicked: tools.request("solve") }
     }
 
     Copy { visible: !!tools.filePath; text: tools.filePath.split("/").pop(); color: App.Palette.muted }
@@ -96,7 +127,7 @@ App.InstrumentCard {
         Layout.fillWidth: true
         Layout.maximumWidth: 400
         maximumLength: 80
-        enabled: !tools.sample && !task.running
+        enabled: !tools.sample && !tools.busy
         placeholderText: "Exact INDI device name"
         Accessible.name: placeholderText
         color: App.Palette.ink
@@ -108,7 +139,7 @@ App.InstrumentCard {
     CheckBox {
         id: confirmed
         Layout.fillWidth: true
-        enabled: !!tools.targetId && !!device.text.trim() && !task.running
+        enabled: !!tools.targetId && !!device.text.trim() && !tools.busy
         implicitHeight: Math.max(40, contentItem.implicitHeight + 12)
         text: "The aligned mount is clear to move and under supervision."
         contentItem: Text {
@@ -122,9 +153,14 @@ App.InstrumentCard {
     Flow {
         Layout.fillWidth: true
         spacing: 8
-        App.ActionButton { text: "Read mount position"; enabled: !!device.text.trim() && !task.running; onClicked: tools.request("position") }
+        App.ActionButton { text: "Read mount position"; enabled: !!device.text.trim() && !tools.busy; onClicked: tools.request("position") }
         App.ActionButton { text: "Go To selected target"; enabled: confirmed.checked && confirmed.enabled; onClicked: tools.request("goto") }
-        App.ActionButton { text: "Request stop"; enabled: !!device.text.trim() && !task.running; onClicked: tools.request("stop") }
+        App.ActionButton {
+            text: qsTr("Request stop")
+            enabled: !tools.sample && !!device.text.trim() && !stopJob.running
+            onClicked: tools.requestStop()
+        }
     }
+    Copy { visible: !!tools.stopMessage; text: tools.stopMessage; color: App.Palette.warning }
     Copy { visible: !!tools.message; text: tools.message; color: App.Palette.accent }
 }

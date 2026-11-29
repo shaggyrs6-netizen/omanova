@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 from astronomy import STATIONS, iso, predict, station_rows, utc
 from observing_preferences import preferences
-from worker import DEFAULT_STATE, get_json, location, lock, read, settings_at, update_source, write
+from worker import DEFAULT_STATE, get_json, location, lock, read, settings_at, orbital_feed, orbital_pause, write
 
 CATALOG = {**STATIONS, 20580: "Hubble", 27386: "Envisat", 25994: "Terra", 27424: "Aqua", 39766: "ALOS-2"}
 SOURCE = "https://celestrak.org/NORAD/elements/table.php?GROUP=visual"
@@ -24,7 +24,8 @@ def prepare(output, state, fixture, observer_state=None):
     if output.resolve().parent == DEFAULT_STATE.resolve() or state.resolve() == DEFAULT_STATE.resolve():
         raise ValueError("Watchlist preview needs separate state")
     fixture_state = Path(os.environ["OMASKY_STATE"]) if fixture and os.environ.get("OMASKY_STATE") else None
-    settings = settings_at(observer_state or fixture_state or DEFAULT_STATE) if not fixture or observer_state or fixture_state else {}
+    owner_state = observer_state or fixture_state or DEFAULT_STATE
+    settings = settings_at(owner_state) if not fixture or observer_state or fixture_state else {}
     place = ({"id": "nashville-fixture", "lat": 36.1627, "lon": -86.7816, "elevation": 0}
              if fixture else location(settings))
     catalog = {row["number"]: row["name"] for row in preferences(settings)["watchlist"]}
@@ -48,7 +49,7 @@ def prepare(output, state, fixture, observer_state=None):
             cache = read(path, {})
             before = cache.copy()
             if settings["online"]:
-                update_source(cache, now, timedelta(hours=2), lambda: get_json(FEED), validated, stop_on_http=True)
+                orbital_feed(owner_state, cache, datetime.now(UTC), lambda: get_json(FEED), validated, "Bright satellite watchlist")
             if cache != before:
                 write(path, cache)
 
@@ -62,9 +63,10 @@ def prepare(output, state, fixture, observer_state=None):
                 path = state / ("object-" + str(number) + ".json")
                 individual = read(path, {})
                 if settings["online"]:
-                    update_source(individual, now, timedelta(hours=2),
+                    orbital_feed(owner_state, individual, datetime.now(UTC),
                         lambda n=number: get_json("https://celestrak.org/NORAD/elements/gp.php?CATNR=" + str(n) + "&FORMAT=JSON"),
-                        lambda data, n=number, label=name: station_rows(data, ts, catalog={n:label}), stop_on_http=True)
+                        lambda data, n=number, label=name: station_rows(data, ts, catalog={n:label}),
+                        f"Watchlist object {number}")
                     write(path, individual)
                 if individual.get("data"):
                     try: available.update(station_rows(individual["data"], ts, catalog={number:name}))
@@ -86,8 +88,9 @@ def prepare(output, state, fixture, observer_state=None):
     windows.sort(key=lambda window: window["start"]["time"])
     targets = [{"name": name, "number": number, "usable": number in usable}
                for number, name in catalog.items()]
+    pause = {} if fixture else orbital_pause(owner_state)
     write(output, {"fixture": fixture, "online": settings.get("online", False),
-                   "fetched": cache.get("fetched"), "error": cache.get("error"), "source": SOURCE,
+                   "fetched": cache.get("fetched"), "error": pause.get("error") or cache.get("error"), "source": SOURCE,
                    "targets": targets, "windows": windows, "issues": issues})
 
 

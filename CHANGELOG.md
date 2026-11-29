@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.13 — Observing and recovery fixes
+
+- Keep the INDI Stop control available during Go To and position reads. Cancel pending slew commands before sending the abort request.
+- Keep unrecognised catalogue picks in My Night and label them unavailable in this version.
+- Search Sky Finder by full constellation name or abbreviation.
+- Label twilight and daylight when a target next clears the skyline.
+- Show CelesTrak errors and a manual resume control in Downloads. A pause applies across stations, the watchlist and Starlink feeds.
+
 ## 0.1.12 — Live horizons and observing context
 
 - Overlay the current sky on My Horizon, inspect what your skyline blocks and estimate when objects clear it. Look ahead with the time slider.

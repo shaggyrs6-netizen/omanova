@@ -64,7 +64,7 @@ def sites(source='active',fixture=False,now=None):
             'distanceBasis':'Great-circle straight-line distance, not a road route, drive time or access permission. Coordinates are approximate site reference points.'}
 
 def finder(request,fixture=False,now=None):
-    from skyfield.api import load,load_file,wgs84,Star
+    from skyfield.api import load,load_file,wgs84,Star,load_constellation_names
     from skyfield import almanac
     import numpy as np
     now=now or datetime.now(UTC);source=request.get('source','active');p,terrain=point(source,fixture)
@@ -72,6 +72,7 @@ def finder(request,fixture=False,now=None):
     day=__import__('datetime').date.fromisoformat(request.get('night') or (local.date()-timedelta(days=local.hour<12)).isoformat())
     if not 2000<=day.year<=2050:raise ValueError('Choose a night from 2000 to 2050')
     start,end=night_bounds(day,tz);ts=load.timescale(builtin=True);rows=[]
+    constellations = dict(load_constellation_names())
     selected=equipment_profile() if not fixture else __import__('observatory.equipment.equipment',fromlist=['profile']).profile({})
     with closing(load_file(str(ROOT/'assets/de440s.bsp'))) as eph:
         observer=eph['earth']+wgs84.latlon(p['lat'],p['lon'],elevation_m=p['elevation']+p.get('observingHeight',1.7))
@@ -101,7 +102,8 @@ def finder(request,fixture=False,now=None):
                 assessment=match(r,selected,now,include_field=False)
                 windows.append({'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
                     'moonAltitude':round(moonalt),'moonPercent':round(100*float(almanac.fraction_illuminated(eph,'moon',ts.from_datetime(when))))})
-            rows.append({**target,'kind':'landmark' if landmark else 'deep-sky','windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
+            constellation = target.get('constellation', '')
+            rows.append({**target,'constellationName': constellations.get(constellation, constellation), 'kind':'landmark' if landmark else 'deep-sky','windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
     return {'source':source,'fixture':fixture,'night':day.isoformat(),'zone':tz,'generated':iso(now),'rows':rows,'darkness':darkness,
             'horizon':'Saved manual sectors and enabled terrain applied; no new terrain downloads.','limits':'Rounded J2000/ICRS centres from the original finder and OpenNGC. Minimum 20° elevation; twilight for bright landmarks, astronomical darkness for deep-sky targets. No GO, weather guarantee, refraction or telescope alignment solution.'}
 

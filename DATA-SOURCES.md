@@ -21,11 +21,13 @@ Python dependencies are installed separately with uv. The plugin uses the
 Omarchy shell and Quickshell interfaces. The cover was generated for OMANOVA.
 
 CelesTrak adapters cache a given query for at least two hours and stop
-requesting it on an HTTP error. Investigate before resuming. For station
-predictions use `.venv/bin/python worker.py resume-orbits`. For the optional
-watchlist or Starlink views, close the Observatory, back up the affected
-cache file under `.preview/satellites/cache` or `.preview/trains/cache`,
-and move it out of the cache directory before reopening the view.
+requesting it on an HTTP error. The pause applies to CelesTrak requests
+from stations, custom watchlist objects and Starlink trains. Investigate the
+reported error, then use **Settings → Downloads → Resume orbital updates**.
+The command-line equivalent is `.venv/bin/python worker.py resume-orbits`.
+Server errors require at least 15 minutes, and the app honours a longer
+Retry-After. Cached elements retain their normal freshness limits.
+[CelesTrak usage policy](https://celestrak.org/usage-policy.php)
 
 The 27 November comet refresh used Horizons geocentric observer
 tables (quantities 1 and 2), through 11 January 2027 at 00:00 UTC, and qualified COBS

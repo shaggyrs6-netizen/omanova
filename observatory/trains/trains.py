@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from astronomy import DIRECTIONS, iso, station_rows, utc
 from observatory.events.launches import BASE, normalise
-from worker import DEFAULT_STATE, get_json, location, lock, read, settings_at, update_source, write
+from worker import DEFAULT_STATE, get_json, location, lock, read, settings_at, orbital_feed, update_source, write
 
 RECENT = BASE + "previous/?search=Starlink&limit=5&mode=detailed"
 SUP = "https://celestrak.org/NORAD/elements/supplemental/"
@@ -104,14 +104,15 @@ def train_windows(eph, ts, site, elements, now):
             for run in runs if len(run) >= 2]
 
 
-def cached(state, key, url, validate, now, online):
+def cached(state, key, url, validate, now, online, observer_state=DEFAULT_STATE):
     with lock(state):
         path = state / f"{key}.json"
         cache = read(path, {})
         before = cache.copy()
-        if online:
-            update_source(cache, now, timedelta(hours=2), lambda: get_json(url), validate,
-                          stop_on_http=url.startswith((GP, SUP)))
+        if online and url.startswith((GP, SUP)):
+            orbital_feed(observer_state, cache, datetime.now(UTC), lambda: get_json(url), validate, "Starlink trains")
+        elif online:
+            update_source(cache, now, timedelta(hours=2), lambda: get_json(url), validate)
         if cache != before:
             write(path, cache)
     if not cache.get("fetched") or now - utc(cache["fetched"]) > MAX_ELEMENT_AGE:
@@ -126,7 +127,7 @@ def recent_launches(data):
     return rows
 
 
-def live_rows(eph, ts, site, state, now, online, launch_downloads):
+def live_rows(eph, ts, site, state, now, online, launch_downloads, observer_state=DEFAULT_STATE):
     recent = cached(state, "recent", RECENT, recent_launches, now, launch_downloads)
     output = []
     for launch in (normalise(recent) if recent else []):
@@ -138,11 +139,11 @@ def live_rows(eph, ts, site, state, now, online, launch_downloads):
                "reason": "No usable launch-linked member elements.", "windows": [], "members": 0}
         try:
             group = cached(state, f"group-{batch}", SUP + f"sup-gp.php?FILE=starlink-g{batch}&FORMAT=JSON",
-                           lambda rows: designator(rows, batch, launched), now, online)
+                           lambda rows: designator(rows, batch, launched), now, online, observer_state)
             prefix = designator(group, batch, launched)
             row["orbitSource"] = SUP + f"table.php?FILE=starlink-g{batch}"
             data = cached(state, f"objects-{prefix}", GP + f"gp.php?INTDES={prefix}&FORMAT=JSON",
-                          lambda rows: individual_elements(rows, prefix, ts, now, launched), now, online)
+                          lambda rows: individual_elements(rows, prefix, ts, now, launched), now, online, observer_state)
             elements = individual_elements(data, prefix, ts, now, launched)
         except (ValueError, KeyError, TypeError):
             elements = {}
@@ -193,7 +194,7 @@ def prepare(output, state, fixture, observer_state=None):
                      "windows": train_windows(eph, ts, site, members, now)}]
             recent_available = True
         else:
-            rows, recent_available = live_rows(eph, ts, site, state, now, online, settings["launches"])
+            rows, recent_available = live_rows(eph, ts, site, state, now, online, settings["launches"], observer_state or DEFAULT_STATE)
     write(output, {"fixture": fixture, "online": online, "recentAvailable": recent_available,
                    "computed": iso(now), "batches": rows})
 

@@ -46,7 +46,7 @@ def get_json(url, *, max_bytes=524288):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())))
     with opener.open(Request(url, headers={"User-Agent": "OMANOVA/0.1 local prototype"}), timeout=10) as reply:
         if reply.status != 200:
-            raise ValueError("Unexpected HTTP status")
+            raise HTTPError(url, reply.status, "Unexpected HTTP status", reply.headers, None)
         content = reply.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise ValueError("Response exceeds size limit")
@@ -141,6 +141,19 @@ def forecast_key(place):
     return f"{place['lat']:.2f},{place['lon']:.2f}"
 
 
+def retry_after(headers, now):
+    value = headers.get("Retry-After", "") if headers else ""
+    if value.isascii() and value.isdigit() and len(value) <= 9:
+        return timedelta(seconds=int(value))
+    if value:
+        from email.utils import parsedate_to_datetime
+        try:
+            return max(timedelta(0), parsedate_to_datetime(value) - now)
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return timedelta(0)
+
+
 def update_source(cache, now, period, fetch, validate, *, stop_on_http=False):
     if cache.get("blocked"):
         return
@@ -158,20 +171,79 @@ def update_source(cache, now, period, fetch, validate, *, stop_on_http=False):
         if stop_on_http:
             cache["blocked"] = True
             return
-        retry = exc.headers.get("Retry-After", "")
-        if retry.isascii() and retry.isdigit() and len(retry) <= 9:
-            period = max(period, timedelta(seconds=int(retry)))
-        elif retry:
-            from email.utils import parsedate_to_datetime
-            try:
-                period = max(period, parsedate_to_datetime(retry) - now)
-            except (TypeError, ValueError, OverflowError):
-                pass
+        period = max(period, retry_after(exc.headers, now))
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
         cache["error"] = "Source unavailable or response invalid"
     else:
         cache.update(data=data, fetched=iso(now), error="")
     cache["next"] = iso(now + period)
+
+
+ORBITAL_PAUSE = "celestrak-pause.json"
+SERVER_COOLDOWN = timedelta(minutes=15)
+
+
+@contextmanager
+def orbital_guard(state):
+    # Separate from the worker/cache locks. Callers can hold one of those
+    # while entering this guard; this guard never takes those locks.
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (state / "celestrak.lock").open("a") as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        yield
+
+
+def orbital_pause(state):
+    return read(state / ORBITAL_PAUSE, {})
+
+
+def orbital_feed(state, cache, now, fetch, validate, source):
+    """Serialize CelesTrak requests and pause the provider on any HTTP error."""
+    def checked_fetch():
+        started = time.monotonic()
+        try:
+            return fetch()
+        except HTTPError as exc:
+            stopped = now + timedelta(seconds=ceil(time.monotonic() - started))
+            minimum = SERVER_COOLDOWN if exc.code >= 500 else timedelta(0)
+            cache["blocked"] = True
+            write(state / ORBITAL_PAUSE, {
+                "paused": True, "error": f"HTTP {exc.code}", "source": source,
+                "resumeAfter": iso(stopped + max(minimum, retry_after(exc.headers, stopped))),
+            })
+            raise
+
+    with orbital_guard(state):
+        pause = orbital_pause(state)
+        if pause.get("paused"):
+            return
+        if cache.get("blocked"):
+            if not pause.get("resumed"):
+                error = cache.get("error") or "Earlier HTTP error"
+                # Earlier versions did not record when the request failed.
+                wait = SERVER_COOLDOWN if error.startswith("HTTP 5") else timedelta(0)
+                write(state / ORBITAL_PAUSE, {
+                    "paused": True, "error": error, "source": source,
+                    "resumeAfter": iso(now + wait),
+                })
+                return
+            cache.pop("blocked", None)
+            cache.pop("next", None)
+        update_source(cache, now, timedelta(hours=2), checked_fetch, validate)
+
+
+def resume_orbit_downloads(state, now):
+    with orbital_guard(state):
+        pause = orbital_pause(state)
+        if not pause.get("paused"):
+            return
+        try:
+            until = utc(pause["resumeAfter"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Could not read the orbital pause. Check the local cache.") from None
+        if now < until:
+            raise ValueError("CelesTrak cooldown is still active. Try again after the time shown in Downloads.")
+        write(state / ORBITAL_PAUSE, {"resumed": iso(now)})
 
 
 def build_snapshot(state, fixture=False):
@@ -190,8 +262,8 @@ def build_snapshot(state, fixture=False):
         orbit = {"data": read(ROOT / "tests/fixtures/stations.json", [])}
     elif settings["online"] and place:
         before = orbit.copy()
-        update_source(orbit, now, timedelta(hours=2), lambda: get_json(STATIONS_URL),
-                      lambda data: station_rows(data, ts), stop_on_http=True)
+        orbital_feed(state, orbit, now, lambda: get_json(STATIONS_URL),
+                     lambda data: station_rows(data, ts), "Space stations")
         if orbit != before:
             write(orbit_path, orbit)
 
@@ -227,12 +299,16 @@ def build_snapshot(state, fixture=False):
                     status = "Predictions ready" if events else "No passes with usable elements in the next three days"
             except (OSError, ValueError, TypeError, KeyError, OverflowError):
                 status = "Check the ephemeris and orbital cache"
+    pause = {} if fixture else orbital_pause(state)
+    if pause.get("paused") and settings["online"]:
+        status = f"Orbital refresh paused · {pause['error']}"
     for event in events:
         for window in event["windows"]:
             window["conditions"] = classify(window, hours, weather.get("fetched"), now, settings["weather"])
     snapshot = {"schema_version": 1, "generated": iso(now), "demo": fixture, "status": status,
                 "runtime": runtime_identity(),
                 "place": place, "settings": settings, "orbit_fetched": orbit.get("fetched"),
+                "orbitalPause": pause if pause.get("paused") else None,
                 "weather_fetched": weather.get("fetched") if hours else None,
                 "weather_error": weather.get("error", "") if settings["weather"] else "",
                 "events": events, "candidates": opportunities(events, now)}
@@ -413,10 +489,9 @@ def main():
                 apply_settings(settings, "use", (settings["profiles"][0]["id"],))
                 write(args.state / "settings.json", settings)
             elif args.command == "resume-orbits":
-                orbit_path = args.state / "orbit.json"
-                orbit = read(orbit_path, {})
-                orbit.pop("blocked", None)
-                write(orbit_path, orbit)
+                if args.fixture or not settings["online"]:
+                    raise ValueError("Enable orbital downloads before resuming CelesTrak.")
+                resume_orbit_downloads(args.state, datetime.now(UTC))
             elif args.command not in ("refresh", "demo"):
                 if args.command in LOCATION_COMMANDS:
                     apply_settings(settings, LOCATION_COMMANDS[args.command], location_fields)

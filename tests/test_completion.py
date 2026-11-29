@@ -44,6 +44,8 @@ class CompletionTests(unittest.TestCase):
   with patch('socket.socket',side_effect=AssertionError('No network')):r=finder({'night':'2026-11-14'},True,NOW)
   self.assertEqual(sum(row['kind']=='deep-sky' for row in r['rows']),258)
   self.assertEqual(len({row['id'] for row in r['rows']}),263)
+  north_america = next(row for row in r['rows'] if row['id']=='NGC7000')
+  self.assertEqual((north_america['constellation'], north_america['constellationName']),('Cyg','Cygnus'))
   self.assertLessEqual(r['darkness']['moonFreeHours'],r['darkness']['darkHours'])
   windows=[w for row in r['rows'] for w in row['windows']];self.assertTrue(windows)
   for w in windows:

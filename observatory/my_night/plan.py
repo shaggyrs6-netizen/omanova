@@ -214,7 +214,12 @@ def build(plan, context, data, fixture, now, selected):
             for p in plan['picks']]
     for pick, row in zip(plan['picks'], rows):
         if pick['kind'] == 'target':
-            row['category'] = TARGETS[pick['id'][2:]]['kind']
+            spec = TARGETS.get(pick['id'][2:])
+            if spec is None:
+                row.update(category='unavailable', eligible=False,
+                           note='Unavailable in this version. The pick is kept in your plan.')
+            else:
+                row['category'] = spec['kind']
         else:
             row['category'] = pick.get('event', {}).get('kind', pick['kind'])
     if not any(r['id'] == selected for r in rows):
@@ -240,6 +245,8 @@ def build(plan, context, data, fixture, now, selected):
     eligible_rows = []
     with closing(load_file(str(ROOT/'assets/de440s.bsp'))) as eph:
         for pick, summary in zip(plan['picks'],rows):
+            if summary['category'] == 'unavailable':
+                continue
             if pick['kind']=='reference':
                 summary['note'] = ('Solar observing requires purpose-made solar filters.' if pick['id']=='r:Sun'
                                    else 'Saved satellite. Check current pass predictions before observing.')

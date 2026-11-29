@@ -54,7 +54,7 @@ Item {
    const prefix=designation[1]==="messier"?"M":designation[1].toUpperCase()
    return row.id===prefix+designation[2] || row.name.toUpperCase().includes(prefix+" "+designation[2]+" ·")
   }
-  return [row.id,row.name,row.type,row.constellation||""].some(value=>value.toLowerCase().replace(/’/g,"'").includes(term))
+  return [row.id,row.name,row.type,row.constellation||"",row.constellationName||""].some(value=>value.toLowerCase().replace(/’/g,"'").includes(term))
  }
  readonly property var shownRows:(dataSet?.rows||[]).filter(row=>section==="sites" ? !nearby||row.distanceKm<=500 : finderMatches(row,search.text))
 
@@ -155,7 +155,7 @@ Item {
       Copy {visible:root.section==="sites";text:card.modelData.access||"";color:App.Palette.warning}
       Copy {visible:root.section==="sites";text:"Evidence checked: "+(card.modelData.checked||"")+(card.modelData.evidenceOld?" · older than 90 days; recheck":" · recheck access before travelling");color:App.Palette.muted}
       Action {visible:root.section==="sites";text:"Official site/access guidance";onClicked:Qt.openUrlExternally(card.modelData.source)}
-      Copy {visible:root.section==="finder";text:[card.modelData.type,card.modelData.constellation,card.modelData.status].filter(Boolean).join(" · ");color:App.Palette.warning}
+      Copy {visible:root.section==="finder";text:[card.modelData.type,card.modelData.constellationName||card.modelData.constellation,card.modelData.status].filter(Boolean).join(" · ");color:App.Palette.warning}
       Copy {visible:root.section==="finder";text:card.modelData.hint||"";color:App.Palette.muted}
       Action {visible:root.section==="finder"&&root.canAddToNight;text:"Add to My Night";Accessible.name:"Add "+card.modelData.name+" to My Night";onClicked:root.addToNight(card.modelData.id)}
       Action {

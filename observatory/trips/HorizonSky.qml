@@ -177,7 +177,9 @@ ColumnLayout {
         }
         Caption {
             visible: panel.target?.status !== "clear"
-            text: panel.dataSet?.nextClear ? qsTr("Estimated to clear around %1").arg(panel.dataSet.nextClear) :
+            text: panel.dataSet?.nextClear ? qsTr("Estimated to clear around %1").arg(panel.dataSet.nextClear) +
+                (panel.dataSet.nextClearLight === "daylight" ? qsTr(" · in daylight") :
+                 panel.dataSet.nextClearLight === "twilight" ? qsTr(" · in twilight") : "") :
                 qsTr("No clearance found in the next 48 hours.")
         }
     }
