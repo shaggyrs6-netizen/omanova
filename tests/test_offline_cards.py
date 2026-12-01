@@ -88,6 +88,21 @@ class OfflineCardsTests(unittest.TestCase):
         self.assertIn("default-src 'none'",out);self.assertIn('@media print',out);self.assertIn('<noscript>',out)
         self.assertIn('data-recheck=',out);self.assertIn('setInterval(refresh,30000)',out)
         self.assertNotIn('fetch(',out);self.assertNotIn('<link',out);self.assertNotIn('<iframe',out)
+    def test_phone_recipes_saved_offline_keep_solar_safety_separate(self):
+        solar = next(row for row in self.deck['rows'] if row['solar'])
+        guide = read(m.ROOT/'qml/Omanova/phone-photo-guide.json', {})
+        station_html = m.photo_guide_html(self.iss, guide)
+        self.assertIn('predicted path', station_html)
+        for phone in ('iPhone', 'Google Pixel', 'Samsung Galaxy', 'Other Android'):
+            self.assertIn(phone, station_html)
+        solar_html = m.photo_guide_html(solar, guide)
+        self.assertIn('solar filter', solar_html)
+        self.assertIn('https://science.nasa.gov/eclipses/safety/', solar_html)
+        self.assertNotIn('iPhone', solar_html)
+        self.assertEqual(m.photo_guide_html({'kind':'launch', 'solar':False}, guide), '')
+        saved, _ = self.save_iss()
+        self.assertIn(station_html, (self.path/'guides'/saved/'guide.html').read_text())
+
     def test_no_overwrite_and_saved_files_private(self):
         a,d=self.save_iss();b,_=self.save_iss();self.assertNotEqual(a,b)
         for name in ('deck.json','guide.html'):self.assertEqual((self.path/'guides'/a/name).stat().st_mode&0o777,0o600)

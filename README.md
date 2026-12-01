@@ -594,6 +594,20 @@ horizon checks and direct saving to My Night. [OpenNGC data credits](observatory
   mount limits and emergency stop. Verify movement and stop requests on
   the mount. [INDI setup](https://docs.indilib.org/getting-started/)
 
+## Phone astrophotography guide
+
+Open **Tonight → Phone photography guide** to browse subjects, or choose **How
+to photograph this** on an observing opportunity, Sky Finder target, selected
+Star Chart object or offline observing card. Choose iPhone, Google Pixel,
+Samsung Galaxy or another Android phone. The guide gives a lens and mode,
+starting settings, equipment and what to expect. Camera controls vary by model.
+Existing observing times and directions appear where the source supports them.
+The guide opens locally and can be used without camera access or a network.
+
+New **Offline Cards** HTML exports include the target’s phone instructions.
+Previously exported HTML files keep their original content. The Sun and solar
+eclipses show safety guidance instead of ordinary night-sky camera settings.
+
 ## Tonight summary and local image export
 
 The top of Tonight shows a currently eligible observing pick and its forecast

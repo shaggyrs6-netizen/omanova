@@ -64,6 +64,21 @@ Rectangle {
         Flow {
             Layout.fillWidth: true;spacing:8
             App.ActionButton {text:qsTr("Explore details");onClicked:card.inspect(card.event)}
+            App.PhotoGuideButton {
+                targetName: card.event.name
+                targetKind: card.event.kind
+                solar: card.event.kind === "eclipse" && !!card.event.safety
+                status: card.event.visibility === "stale" || card.sky.plannerStale
+                    ? qsTr("Prediction is stale. Recheck before using pass timing or direction.")
+                    : card.event.assessment || ""
+                timing: !solar && card.event.visibility === "possible" && !card.sky.plannerStale &&
+                    card.event.look?.direction && card.event.look.el > 0
+                    ? card.timeRange() + " · " + qsTr("Look %1 · %2° true · %3° up around %4")
+                         .arg(card.event.look.direction).arg(Math.round(card.event.look.az))
+                         .arg(Math.round(card.event.look.el))
+                         .arg(Qt.formatDateTime(new Date(card.event.look.time || card.event.start), "HH:mm"))
+                    : ""
+            }
             App.ActionButton {visible:card.canAddToNight;text:qsTr("Add to My Night");onClicked:card.addToNight(card.event.id)}
             App.ActionButton {text:qsTr("I saw it");onClicked:card.recordObservation(card.event)}
             App.ActionButton {text:card.whyOpen?qsTr("Hide reasoning"):qsTr("Why this pick?");onClicked:card.whyOpen=!card.whyOpen}

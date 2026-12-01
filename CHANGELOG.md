@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Phone photography guide with target-specific recipes and iPhone, Pixel, Galaxy and other Android camera instructions. Open it from Tonight, Events, Sky Finder, Star Chart or Offline Cards. New saved HTML guides carry the relevant recipes for offline use.
+
 ## 0.1.13 — Observing and recovery fixes
 
 - Keep the INDI Stop control available during Go To and position reads. Cancel pending slew commands before sending the abort request.

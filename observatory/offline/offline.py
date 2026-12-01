@@ -209,9 +209,29 @@ def persist(state,deck,now):
     return guide,deck
 
 
+def photo_guide_html(row, guide):
+    kind = row['kind']
+    key = 'solar' if row['solar'] else guide['aliases'].get(kind, kind)
+    recipe = guide['targets'].get(key)
+    if not recipe:
+        return ''
+    e = html.escape
+    lines = ''.join(f"<p>{e(recipe[field])}</p>" for field in ('setup', 'start', 'expect') if recipe.get(field))
+    if key == 'solar':
+        lines += f"<p>NASA solar safety reference: {e(recipe['url'])}</p>"
+    else:
+        mode = recipe['mode']
+        lines += '<ul>' + ''.join(
+            f"<li><b>{e(profile['name'])}:</b> {e(profile[mode])}</li>"
+            for profile in guide['profiles']
+        ) + '</ul>'
+    return f'<details><summary>How to photograph this with a phone</summary>{lines}</details>'
+
+
 def render_html(deck,now):
     e=lambda v:html.escape(str(v or ''),quote=True)
     d=view(deck,now);cards=[]
+    photo_guide = read(ROOT/'qml/Omanova/phone-photo-guide.json', None)
     for r in d['rows']:
         attr=f'data-captured="{e(r["capturedAt"])}" data-recheck="{e(r["recheckAt"])}" data-end="{e(r["segmentEnd"])}" data-stale="{int(r["staleAtCapture"])}" data-issue="{int(r["sourceIssues"])}" data-fetched="{e(r["conditions"]["fetched"])}" data-weather="{e(r["weatherExpires"])}"'
         cards.append(f'''<article {attr}><p class="tag">{e(r['kind'].upper())} · {e(r['visibility'])} · {'Safety review' if r['solar'] else 'Visibility not guaranteed'}</p><h2>{e(r['name'])}</h2>
@@ -219,7 +239,7 @@ def render_html(deck,now):
 <p><b>Where to look:</b> {e(r['directionText'])}</p><p><b>Equipment:</b> {e(', '.join(r['equipment']) or 'Capability unknown / review required')}<br>{e(r['equipmentNote'])}</p>
 <p><b>Weather at capture:</b> {e(r['conditions']['label'])} · <span class="weather-status">{e(r['weatherStatus'])}</span><br>Forecast fetched: {e(r['conditions']['fetched'] or 'unknown')}; expires: {e(r['weatherExpires'] or 'unknown')}</p>
 <p>Timing source checked: {e(r['sourceGenerated'] or 'unknown')}. Recheck no later than {e(r['recheckAt'])} (conservative two-hour snapshot limit, or earlier source expiry).</p>
-<p>{e(r['reason'])}</p><p class="warning">{e(r['safety'])}</p><p class="source">Source reference (not fetched offline): {e(r['source'] or 'not supplied')}</p></article>''')
+<p>{e(r['reason'])}</p>{photo_guide_html(r, photo_guide) if photo_guide else ''}<p class="warning">{e(r['safety'])}</p><p class="source">Source reference (not fetched offline): {e(r['source'] or 'not supplied')}</p></article>''')
     script='''function setDisplay(mode){if(['normal','dim','red'].includes(mode))document.body.dataset.mode=mode;}function refresh(){const now=Date.now();document.querySelectorAll('article').forEach(a=>{const p=a.dataset,cap=Date.parse(p.captured),end=Date.parse(p.end),check=Date.parse(p.recheck);let s='Saved timing snapshot — not a live prediction';if(!Number.isFinite(cap)||!Number.isFinite(check)||!Number.isFinite(end))s='Timing freshness unknown — inspect only';else if(now<cap)s='Clock mismatch — saved time is in the future';else if(now>=end)s='Ended — saved record only';else if(p.stale==='1')s='Stale when captured — inspect only';else if(p.issue==='1')s='Incomplete when captured — recheck sources';else if(now>=check)s='Saved timing aged — recheck needed';a.querySelector('.status').textContent=s;const f=Date.parse(p.fetched),w=Date.parse(p.weather);a.querySelector('.weather-status').textContent=!Number.isFinite(f)||!Number.isFinite(w)?'Weather freshness unknown':now<f?'Forecast clock mismatch — do not rely on it':now>=w?'Saved weather stale — recheck needed':'Saved forecast only — local conditions can differ';});}refresh();setInterval(refresh,30000);'''
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>OMANOVA · {e(d['night'])} observing guide</title>
 <style>body{{background:#0a1220;color:#eef5ff;font:16px/1.55 system-ui,sans-serif;max-width:980px;margin:auto;padding:28px}}article{{background:#142137;border:1px solid #3f5872;border-radius:12px;padding:22px;margin:20px 0;break-inside:avoid}}h1,h2{{line-height:1.2}}.tag,.status{{color:#77e3df;font-weight:bold}}.warning,.weather-status,.status{{color:#ffcf8b}}.source{{overflow-wrap:anywhere;color:#afc0d5}}body[data-mode="dim"]{{background:#020508;color:#a8c0c3}}body[data-mode="red"],body[data-mode="red"] article{{background:#0c0202;color:#ffaaa0;border-color:#ce6c64}}body[data-mode="red"] .tag,body[data-mode="red"] .status,body[data-mode="red"] .warning,body[data-mode="red"] .weather-status,body[data-mode="red"] .source{{color:#ffc0b8}}button{{background:#142137;color:#eef5ff;border:1px solid #607a94;border-radius:5px;padding:10px}}body[data-mode="red"] button{{background:#240807;color:#ffaaa0;border-color:#ce6c64}}@media print{{button{{display:none}}body,article{{background:white;color:black}}article{{border:1px solid #777}}.tag,.status,.warning,.weather-status,.source{{color:black}}}}</style></head><body data-mode="{e(d.get('displayMode','normal'))}">

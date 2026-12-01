@@ -157,6 +157,19 @@ Item {
       Action {visible:root.section==="sites";text:"Official site/access guidance";onClicked:Qt.openUrlExternally(card.modelData.source)}
       Copy {visible:root.section==="finder";text:[card.modelData.type,card.modelData.constellationName||card.modelData.constellation,card.modelData.status].filter(Boolean).join(" · ");color:App.Palette.warning}
       Copy {visible:root.section==="finder";text:card.modelData.hint||"";color:App.Palette.muted}
+      App.PhotoGuideButton {
+       readonly property var upcoming: card.modelData.windows?.find(window =>
+        Date.parse(window.event.end) > (root.dataSet?.fixture ? Date.parse(root.dataSet.generated) : root.clock))
+       targetKind: root.section === "finder" ? card.modelData.kind : ""
+       targetName: card.modelData.name
+       status: root.old && !root.dataSet?.fixture ? qsTr("Calculation is stale. Recheck this target.")
+        : card.modelData.status || ""
+       timing: upcoming && (!root.old || root.dataSet?.fixture)
+        ? upcoming.when + " · " + root.dataSet.zone + "\n" +
+          qsTr("Look %1 · %2° true · %3° up around %4").arg(upcoming.event.look.direction)
+           .arg(upcoming.event.look.az).arg(upcoming.event.look.el).arg(upcoming.lookWhen)
+        : ""
+      }
       Action {visible:root.section==="finder"&&root.canAddToNight;text:"Add to My Night";Accessible.name:"Add "+card.modelData.name+" to My Night";onClicked:root.addToNight(card.modelData.id)}
       Action {
        visible:root.section==="finder"&&root.canAddToNight&&!!card.modelData.extent

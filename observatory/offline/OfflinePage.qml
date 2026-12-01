@@ -136,6 +136,12 @@ Item {
                                     Copy {text:"Source checked: "+(card.modelData.sourceGenerated||"unknown")+" · recheck by: "+card.modelData.recheckAt;color:App.Palette.muted}
                                     Copy {text:card.modelData.unsupported||card.modelData.reason;color:App.Palette.muted}
                                     Copy {visible:!!card.modelData.safety;text:card.modelData.safety;color:App.Palette.warning}
+                                    App.PhotoGuideButton {
+                                        targetName: card.modelData.name
+                                        targetKind: card.modelData.kind
+                                        solar: !!card.modelData.solar
+                                        status: card.modelData.status
+                                    }
                                 }
                             }
                         }

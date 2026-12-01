@@ -56,6 +56,7 @@ ColumnLayout {
                 visible: page.picks.length > 0; onClicked: page.inspect(page.picks[0])
             }
             App.ActionButton { text: qsTr("All events"); implicitHeight: 46; onClicked: page.openEvents() }
+            App.PhotoGuideButton { general: true; implicitHeight: 46 }
             App.ActionButton {
                 text: qsTr("Share as image"); implicitHeight: 46
                 enabled: !!page.brief.start; onClicked: share.open()

@@ -310,6 +310,20 @@ Item {
          }
         }
         Copy {visible:!!root.chartSaveError;text:root.chartSaveError;color:App.Palette.warning}
+        App.PhotoGuideButton {
+         targetName: details.item?.name || ""
+         targetKind: !details.item ? "" : skyChart.selectedSatellite ? "satellite"
+          : details.item.mag !== undefined ? "star" : targetName === "Moon" ? "moon" : "planet"
+         solar: targetName === "Sun"
+         status: root.expired ? qsTr("Chart calculation is stale. Refresh before using positions.")
+          : details.item?.clear === false ? qsTr("Blocked by the saved horizon.")
+          : details.item?.el <= 0 ? qsTr("Below the horizon at the chart time.")
+          : qsTr("Chart position only. Check a viewing window before heading out.")
+         timing: !solar && !root.expired && details.item?.clear !== false && details.item?.el > 0
+          ? qsTr("%1 · %2° true · %3° up").arg(Qt.formatDateTime(new Date(root.dataSet?.time), "ddd d MMM · HH:mm"))
+           .arg(Math.round(details.item.az)).arg(Math.round(details.item.el))
+          : ""
+        }
         Copy {visible:details.item?.clear===false;text:qsTr("Blocked by saved horizon");color:App.Palette.warning}
         Copy {visible:!!skyChart.selectedSatellite && !!details.item;text:skyChart.selectedSatellite && details.item?root.skyModel.formatDistance(details.item.rangeKm,0)+" · "+qsTr("elements %1 h old").arg(details.item.ageHours.toFixed(1))+" · "+details.item.status:"";color:App.Palette.muted}
        }

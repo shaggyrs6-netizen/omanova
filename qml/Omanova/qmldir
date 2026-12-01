@@ -10,3 +10,5 @@ StateSwitch 1.0 StateSwitch.qml
 InstrumentCard 1.0 InstrumentCard.qml
 ToolBrowser 1.0 ToolBrowser.qml
 CometExpiry 1.0 CometExpiry.qml
+singleton PhotoGuideData 1.0 PhotoGuideData.qml
+PhotoGuideButton 1.0 PhotoGuideButton.qml
