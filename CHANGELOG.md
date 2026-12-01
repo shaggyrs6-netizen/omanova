@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.14 — Phone astrophotography guide
 
 - Phone photography guide with target-specific recipes and iPhone, Pixel, Galaxy and other Android camera instructions. Open it from Tonight, Events, Sky Finder, Star Chart or Offline Cards. New saved HTML guides carry the relevant recipes for offline use.
 

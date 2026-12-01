@@ -45,6 +45,7 @@ with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
               'observatory/TonightShare.qml','observatory/planets/JupiterMoons.qml',
               'observatory/planets/jupiter_moons.py','qml/Omanova/CometExpiry.qml','install-mission-control','MissionControlState.qml',
               'mission-control/bin/wallpaper','mission-control/mission-control.pro',
+              'qml/Omanova/PhotoGuideButton.qml','qml/Omanova/PhotoGuideData.qml','qml/Omanova/phone-photo-guide.json',
               'Observatory.qml','ObservatoryPreview.qml']
     if any(f'omanova-{version}/{f}' not in names for f in required):raise SystemExit('Missing required candidate file')
     if any('/.preview/' in n or '/.venv/' in n or n.endswith('.bsp') for n in names):raise SystemExit('Private/cache/runtime artifact in archive')
