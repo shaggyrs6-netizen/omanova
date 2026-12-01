@@ -1,4 +1,4 @@
-# OMANOVA
+# <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
 ![OMANOVA 0.1.14 cover for the new phone astrophotography guide](docs/screenshots/0.1.14/omanova-0.1.14.webp)
 
