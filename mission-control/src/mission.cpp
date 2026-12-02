@@ -19,6 +19,7 @@ namespace {
 constexpr int globeSize = 600;
 constexpr int motionIntervalMs = 33;
 constexpr int reducedIntervalMs = 67;
+constexpr qsizetype monitorReplyLimit = 256 * 1024;
 }
 
 static const QColor cyan("#5de7ef"),white("#edf5fa"),muted("#90aabd"),amber("#f9bb64");
@@ -41,6 +42,34 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
   syncAnimationTimer();
  });
  connect(this, &QQuickItem::visibleChanged, this, &Mission::syncAnimationTimer);
+ displaySocket.setReadBufferSize(monitorReplyLimit + 1);
+ connect(&displaySocket, &QLocalSocket::connected, this, [this] {
+  displaySocket.write("j/monitors");
+ });
+ connect(&displaySocket, &QLocalSocket::readyRead, this, &Mission::readWallpaperDisplay);
+ connect(&displaySocket, &QLocalSocket::disconnected, this, [this] {
+  readWallpaperDisplay();
+  const auto monitors = QJsonDocument::fromJson(displayReply).array();
+  displayReply.clear();
+  bool locked = false;
+  for (const auto &item : monitors) {
+   const auto reasons = item.toObject().value("solitaryBlockedBy").toArray();
+   if (reasons.contains(QJsonValue("LOCK"))) {
+    locked = true;
+    break;
+   }
+  }
+  for (const auto &item : monitors) {
+   const auto monitor = item.toObject();
+   const auto power = monitor.value("dpmsStatus");
+   const bool numericPower = power.isDouble() && (power.toDouble() == 0 || power.toDouble() == 1);
+   if (monitor.value("name").toString() == displayOutput && (power.isBool() || numericPower)) {
+    const bool outputOff = power.isBool() ? !power.toBool() : power.toInt() == 0;
+    setWallpaperSuspended(outputOff || locked);
+    return;
+   }
+  }
+ });
  timer.setTimerType(Qt::PreciseTimer);
  connect(&timer, &QTimer::timeout, this, [this] {
   const double maxDelta = qMax(.15, timer.interval() * .002);
@@ -53,7 +82,7 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
 
 void Mission::syncAnimationTimer() {
  const auto visibility = window() ? window()->visibility() : QWindow::Hidden;
- if (m_paused || m_wallpaperRate == 0 || !isVisible() ||
+ if (m_wallpaperSuspended || m_paused || m_wallpaperRate == 0 || !isVisible() ||
      visibility == QWindow::Hidden || visibility == QWindow::Minimized) {
   timer.stop();
   return;
@@ -74,7 +103,56 @@ void Mission::configureWallpaperPower(const QString &config, const QString &supp
  powerTimer.start(2000);
 }
 
+void Mission::watchWallpaperDisplay(const QString &socketPath, const QString &outputName) {
+ if (displaySocketPath == socketPath && displayOutput == outputName) return;
+ displayReply.clear();
+ displaySocket.abort();
+ displaySocketPath = socketPath;
+ displayOutput = outputName;
+ setWallpaperSuspended(false);
+ queryWallpaperDisplay();
+}
+
+void Mission::queryWallpaperDisplay() {
+ if (displaySocketPath.isEmpty() || displayOutput.isEmpty()) return;
+ // Drop a request that did not finish during the previous power tick.
+ displayReply.clear();
+ displaySocket.abort();
+ displaySocket.connectToServer(displaySocketPath);
+}
+
+void Mission::readWallpaperDisplay() {
+ displayReply += displaySocket.read(monitorReplyLimit + 1 - displayReply.size());
+ if (displayReply.size() > monitorReplyLimit) {
+  displayReply.clear();
+  displaySocket.abort();
+ }
+}
+
+void Mission::setWallpaperSuspended(bool off) {
+ if (off == m_wallpaperSuspended) return;
+ m_wallpaperSuspended = off;
+ syncAnimationTimer();
+ if (off) {
+  refresh.stop();
+  timeout.stop();
+  if (helper.state() != QProcess::NotRunning) {
+   discardDisplayFrame = true;
+   helper.kill();
+  }
+  return;
+ }
+ if (!runtimePath.isEmpty()) {
+  frame = {};
+  refresh.start();
+  poll();
+ }
+ emit changed();
+ update();
+}
+
 void Mission::refreshWallpaperPower() {
+ queryWallpaperDisplay();
  QFile file(powerConfig);
  QJsonObject options;
  if (file.open(QIODevice::ReadOnly) && file.size() <= 4096)
@@ -223,9 +301,17 @@ void Mission::paint(QPainter*p){p->setRenderHint(QPainter::Antialiasing);hits.fi
 }
 void Mission::mousePressEvent(QMouseEvent*e){for(int i=0;i<hits.size();i++){if((i<2&&m_view==2)||(i>=2&&m_view==1))continue;if(QLineF(e->position(),hits[i]).length()<30){setSelection(i%2);e->accept();return;}}e->ignore();}
 
-Mission::~Mission(){if(helper.state()!=QProcess::NotRunning){helper.kill();helper.waitForFinished(1500);}}
+Mission::~Mission() {
+ displaySocket.disconnect(this);
+ displaySocket.abort();
+ helper.disconnect(this);
+ if (helper.state() != QProcess::NotRunning) {
+  helper.kill();
+  helper.waitForFinished(1500);
+ }
+}
 bool Mission::feedFresh()const{
- if(!m_live||m_paused||frame.contains("error"))return false;
+ if(!m_live||m_wallpaperSuspended||m_paused||frame.contains("error"))return false;
  auto generated=QDateTime::fromString(frame["generated"].toString(),Qt::ISODateWithMs);
  if(!generated.isValid())generated=QDateTime::fromString(frame["generated"].toString(),Qt::ISODate);
  qint64 age=generated.msecsTo(QDateTime::currentDateTimeUtc());return generated.isValid()&&age>=0&&age<=15000;
@@ -247,6 +333,7 @@ QJsonObject Mission::liveStation(int i)const{
 }
 void Mission::applyFrame(QJsonObject data)
 {
+    if (m_wallpaperSuspended) return;
     const double longitude = data["observer"].toObject()["lon"].toDouble(std::numeric_limits<double>::quiet_NaN());
     if (std::isfinite(longitude) && longitude >= -180 && longitude <= 180)
         m_centreLongitude = longitude;
@@ -260,13 +347,14 @@ void Mission::startLive(QString runtime,QString bridge,QString state){
  timeout.setSingleShot(true);timeout.setInterval(12000);
  connect(&timeout,&QTimer::timeout,this,[this]{helper.kill();applyFrame(QJsonObject{{"error","Local calculation timed out; markers withheld"}});});
  connect(&helper,&QProcess::readyReadStandardOutput,this,[this]{pending+=helper.readAllStandardOutput();if(pending.size()>2097152){helper.kill();pending.clear();applyFrame(QJsonObject{{"error","Local response too large; markers withheld"}});}});
- connect(&helper,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this](int code,QProcess::ExitStatus status){timeout.stop();pending+=helper.readAllStandardOutput();auto doc=QJsonDocument::fromJson(pending);pending.clear();if(code==0&&status==QProcess::NormalExit&&doc.isObject()&&doc.object()["mode"]=="live")applyFrame(doc.object());else applyFrame(QJsonObject{{"error","Live calculation unavailable. Check the observing location, terrain and cached data in OMANOVA."}});});
- connect(&helper,&QProcess::errorOccurred,this,[this](QProcess::ProcessError){timeout.stop();applyFrame(QJsonObject{{"error","Unable to run the installed OMANOVA calculation helper"}});});
+ connect(&helper,qOverload<int,QProcess::ExitStatus>(&QProcess::finished),this,[this](int code,QProcess::ExitStatus status){timeout.stop();pending+=helper.readAllStandardOutput();if(discardDisplayFrame){pending.clear();return;}auto doc=QJsonDocument::fromJson(pending);pending.clear();if(code==0&&status==QProcess::NormalExit&&doc.isObject()&&doc.object()["mode"]=="live")applyFrame(doc.object());else applyFrame(QJsonObject{{"error","Live calculation unavailable. Check the observing location, terrain and cached data in OMANOVA."}});});
+ connect(&helper,&QProcess::errorOccurred,this,[this](QProcess::ProcessError){timeout.stop();if(discardDisplayFrame)return;applyFrame(QJsonObject{{"error","Unable to run the installed OMANOVA calculation helper"}});});
  emit changed();update();refresh.setInterval(5000);connect(&refresh,&QTimer::timeout,this,&Mission::poll);refresh.start();poll();
 }
 void Mission::poll(){
- if(m_paused||!isVisible()||(window()&&(window()->visibility()==QWindow::Minimized||window()->visibility()==QWindow::Hidden))||helper.state()!=QProcess::NotRunning)return;
+ if(m_wallpaperSuspended||m_paused||!isVisible()||(window()&&(window()->visibility()==QWindow::Minimized||window()->visibility()==QWindow::Hidden))||helper.state()!=QProcess::NotRunning)return;
  if(!QFileInfo::exists(runtimePath+"/.venv/bin/python")||!QFileInfo::exists(bridgePath)){applyFrame(QJsonObject{{"error","Installed runtime or read-only bridge is missing"}});return;}
+ discardDisplayFrame=false;
  pending.clear();auto env=QProcessEnvironment::systemEnvironment();env.insert("PYTHONDONTWRITEBYTECODE","1");env.insert("OPENBLAS_NUM_THREADS","1");helper.setProcessEnvironment(env);helper.setWorkingDirectory(QFileInfo(bridgePath).absolutePath());helper.setProgram(runtimePath+"/.venv/bin/python");helper.setArguments({"-B",bridgePath,"--runtime",runtimePath,"--state",statePath});helper.start();timeout.start();
 }
 QPointF Mission::skyPoint(double az,double el,const QRectF&r)const{double a=qDegreesToRadians(az),radius=r.width()*.5*(90-el)/90.;return r.center()+QPointF(-sin(a)*radius,-cos(a)*radius);}

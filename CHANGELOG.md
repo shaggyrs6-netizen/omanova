@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Suspend Mission Control wallpaper animation and local sky calculations while its Hyprland display is off or the session is locked, then respect the chosen power and pause settings on wake. Thanks to Anatolii (@tolixx) for the measurements in [issue #2](https://github.com/shaggyrs6-netizen/omanova/issues/2).
+
 ## 0.1.14 — Phone astrophotography guide
 
 - Phone photography guide with target-specific recipes and iPhone, Pixel, Galaxy and other Android camera instructions. Open it from Tonight, Events, Sky Finder, Star Chart or Offline Cards. New saved HTML guides carry the relevant recipes for offline use.

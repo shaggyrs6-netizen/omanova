@@ -23,7 +23,11 @@ desktop** in the Mission Control window for this session only.
 
 Choose Smooth (30 FPS), Balanced (15 FPS), Battery saver (5 FPS), or Still.
 The default battery limit caps animation at 5 FPS when a system battery is
-discharging. Still pauses animation and keeps live data refreshing. Existing
+discharging. Still pauses animation and keeps live data refreshing. Mission
+Control pauses wallpaper animation and its live calculations when Hyprland
+reports the wallpaper display is off or the session is locked. On wake it
+restores the selected power policy and calculates fresh positions from cache.
+Existing
 0.1.7 wallpaper installations can use **Update Mission Control** in Settings
 while the wallpaper is stopped. The login preference is preserved.
 

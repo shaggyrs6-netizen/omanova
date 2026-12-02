@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QProcess>
+#include <QLocalSocket>
 #include <QJsonObject>
 #include <QVariantMap>
 #include <QDateTime>
@@ -31,6 +32,9 @@ public:
  void startLive(QString runtime,QString bridge,QString state);
  void applyFrame(QJsonObject data);
  void configureWallpaperPower(const QString &config, const QString &supplies = "/sys/class/power_supply");
+ void watchWallpaperDisplay(const QString &socketPath, const QString &outputName);
+ bool wallpaperSuspended() const { return m_wallpaperSuspended; }
+ bool livePolling() const { return refresh.isActive(); }
  int wallpaperFrameRate() const { return m_wallpaperRate; }
  bool animationRunning() const { return timer.isActive(); }
  bool paused()const{return m_paused;} bool reduced()const{return m_reduced;} bool trails()const{return m_trails;}
@@ -47,7 +51,14 @@ private:
  void poll();
  void refreshWallpaperPower();
  void syncAnimationTimer();
+ void queryWallpaperDisplay();
+ void readWallpaperDisplay();
+ void setWallpaperSuspended(bool off);
  QTimer powerTimer;
+ QLocalSocket displaySocket;
+ QString displaySocketPath, displayOutput;
+ QByteArray displayReply;
+ bool m_wallpaperSuspended = false, discardDisplayFrame = false;
  QString powerConfig, powerSupplies;
  int m_wallpaperRate = -1;
  QJsonObject liveStation(int i)const;
