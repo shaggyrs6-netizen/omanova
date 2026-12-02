@@ -56,6 +56,7 @@ int main(int argc,char**argv){
   controller.rootContext()->setContextProperty("wallpaperScene",mission);controller.rootContext()->setContextProperty("startupOptions",&startup);controller.load(QUrl("qrc:/WallpaperControl.qml"));
   if(controller.rootObjects().isEmpty())return 14;
   QObject::connect(&controller,&QQmlEngine::quit,&app,&QCoreApplication::quit);
+  if (args.contains("--wallpaper-frame-stats")) mission->enableFrameDiagnostics(window);
   window->show();
   if(args.contains("--startup-self-test")){
    const auto config=qEnvironmentVariable("XDG_CONFIG_HOME");

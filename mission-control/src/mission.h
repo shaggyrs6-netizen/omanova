@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QVariantMap>
 #include <QDateTime>
+#include <atomic>
 #include <limits>
 class Mission : public QQuickPaintedItem {
  Q_OBJECT
@@ -33,6 +34,7 @@ public:
  void applyFrame(QJsonObject data);
  void configureWallpaperPower(const QString &config, const QString &supplies = "/sys/class/power_supply");
  void watchWallpaperDisplay(const QString &socketPath, const QString &outputName);
+ void enableFrameDiagnostics(QQuickWindow *wallpaperWindow);
  bool wallpaperSuspended() const { return m_wallpaperSuspended; }
  bool livePolling() const { return refresh.isActive(); }
  int wallpaperFrameRate() const { return m_wallpaperRate; }
@@ -61,6 +63,12 @@ private:
  bool m_wallpaperSuspended = false, discardDisplayFrame = false;
  QString powerConfig, powerSupplies;
  int m_wallpaperRate = -1;
+ int configuredWallpaperRate = 30;
+ void resetFrameDiagnostics();
+ QTimer frameReportTimer;
+ QElapsedTimer frameReportClock;
+ std::atomic_bool frameDiagnostics{false};
+ std::atomic<quint64> animationTicks{0}, scenePaints{0}, frameSwaps{0};
  QJsonObject liveStation(int i)const;
  QPointF skyPoint(double az,double el,const QRectF&r)const;
  QPointF globePoint(double lon,double lat,const QPointF&center,double r,double scale,double *front=nullptr)const;

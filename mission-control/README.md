@@ -63,6 +63,28 @@ the existing two-second power tick. When that output switches off, or
 Hyprland reports a session lock, it suspends animation and local sky
 calculations. On wake it reapplies the selected frame-rate and battery
 policy. A manual pause stays in effect.
+
+### Wallpaper frame diagnostics
+
+To test the wallpaper renderer from a checkout, use **Restore desktop** to
+stop the installed wallpaper first. In the test checkout, run:
+
+```sh
+./mission-control/bin/build
+./mission-control/build/omanova-mission-control-preview --wallpaper --live --wallpaper-frame-stats 2>wallpaper-frames.log
+```
+
+The optional flag writes one `wallpaper-frame-stats` JSON line roughly every
+five seconds. Each line gives the elapsed interval, configured and effective
+fps, and counts for animation ticks, scene paints and Qt frame swaps on the
+wallpaper window. A Qt frame swap is a frame queued for presentation. Rate
+and pause changes restart the measurement interval. The log contains no
+observing locations or sky data. This option is off in normal use.
+
+When comparing 15 and 30 fps on battery, set the wallpaper battery limit to
+**Use my usual setting** so it applies the selected rate. Keep the display
+on at the same brightness, wait for each new rate to settle, and collect
+several complete log lines at each rate alongside power and CPU readings.
 These choices apply to the wallpaper only. They do not alter the observing
 worker, desktop alerts or wallpaper login preference.
 

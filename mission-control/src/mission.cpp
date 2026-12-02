@@ -7,6 +7,7 @@
 #include <QtMath>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -72,6 +73,8 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
  });
  timer.setTimerType(Qt::PreciseTimer);
  connect(&timer, &QTimer::timeout, this, [this] {
+  if (frameDiagnostics.load(std::memory_order_relaxed))
+   animationTicks.fetch_add(1, std::memory_order_relaxed);
   const double maxDelta = qMax(.15, timer.interval() * .002);
   m_elapsed += qMin(clock.restart() / 1000., maxDelta) * (m_reduced ? .12 : 1.);
   emit changed();
@@ -93,6 +96,44 @@ void Mission::syncAnimationTimer() {
  if (timer.isActive() && timer.interval() == interval) return;
  clock.restart();
  timer.start(interval);
+}
+
+void Mission::enableFrameDiagnostics(QQuickWindow *wallpaperWindow) {
+ if (frameDiagnostics.exchange(true, std::memory_order_relaxed)) return;
+
+ // The wallpaper and its controls have separate windows. Count only the wallpaper.
+ connect(wallpaperWindow, &QQuickWindow::frameSwapped, this, [this] {
+  frameSwaps.fetch_add(1, std::memory_order_relaxed);
+ }, Qt::DirectConnection);
+ frameReportTimer.setInterval(5000);
+ frameReportTimer.setTimerType(Qt::CoarseTimer);
+ connect(&frameReportTimer, &QTimer::timeout, this, [this] {
+  const auto elapsed = frameReportClock.restart();
+  const QJsonObject report{
+   {"interval_ms", elapsed},
+   {"configured_fps", configuredWallpaperRate},
+   {"effective_fps", m_wallpaperRate},
+   {"animation_running", timer.isActive()},
+   {"suspended", m_wallpaperSuspended},
+   {"manual_pause", m_paused},
+   {"animation_ticks", qint64(animationTicks.exchange(0, std::memory_order_relaxed))},
+   {"scene_paints", qint64(scenePaints.exchange(0, std::memory_order_relaxed))},
+   {"qt_frame_swaps", qint64(frameSwaps.exchange(0, std::memory_order_relaxed))}
+  };
+  const auto line = QJsonDocument(report).toJson(QJsonDocument::Compact);
+  std::fprintf(stderr, "wallpaper-frame-stats %s\n", line.constData());
+  std::fflush(stderr);
+ });
+ resetFrameDiagnostics();
+}
+
+void Mission::resetFrameDiagnostics() {
+ if (!frameDiagnostics.load(std::memory_order_relaxed)) return;
+ animationTicks.store(0, std::memory_order_relaxed);
+ scenePaints.store(0, std::memory_order_relaxed);
+ frameSwaps.store(0, std::memory_order_relaxed);
+ frameReportClock.start();
+ frameReportTimer.start();
 }
 
 void Mission::configureWallpaperPower(const QString &config, const QString &supplies) {
@@ -133,6 +174,7 @@ void Mission::setWallpaperSuspended(bool off) {
  if (off == m_wallpaperSuspended) return;
  m_wallpaperSuspended = off;
  syncAnimationTimer();
+ resetFrameDiagnostics();
  if (off) {
   refresh.stop();
   timeout.stop();
@@ -178,15 +220,18 @@ void Mission::refreshWallpaperPower() {
  }
  // Battery mode is a ceiling. A user-selected Still or slower rate stays in effect.
  const int effectiveRate = onBattery && batteryRate >= 0 ? qMin(frameRate, batteryRate) : frameRate;
- if (effectiveRate == m_wallpaperRate) return;
+ if (frameRate == configuredWallpaperRate && effectiveRate == m_wallpaperRate) return;
+ configuredWallpaperRate = frameRate;
  m_wallpaperRate = effectiveRate;
  syncAnimationTimer();
+ resetFrameDiagnostics();
 }
 
 void Mission::setPaused(bool paused) {
  if (paused == m_paused) return;
  m_paused = paused;
  syncAnimationTimer();
+ resetFrameDiagnostics();
  if (!paused && m_live) QTimer::singleShot(0, this, &Mission::poll);
  emit changed();
  update();
@@ -195,6 +240,7 @@ void Mission::setPaused(bool paused) {
 void Mission::setReduced(bool reduced) {
  m_reduced = reduced;
  syncAnimationTimer();
+ resetFrameDiagnostics();
  emit changed();
  update();
 }
@@ -288,7 +334,10 @@ void Mission::drawEarth(QPainter*p,QRectF area){
  QPointF pt=point(phase);hits[2+i]=pt;diamond(p,pt,c,i==m_selection);label(p,pt+QPointF(13,-12),name(i),13,c);
  }
 }
-void Mission::paint(QPainter*p){p->setRenderHint(QPainter::Antialiasing);hits.fill(QPointF(-10000,-10000),4);
+void Mission::paint(QPainter*p){
+ if (frameDiagnostics.load(std::memory_order_relaxed))
+  scenePaints.fetch_add(1, std::memory_order_relaxed);
+ p->setRenderHint(QPainter::Antialiasing);hits.fill(QPointF(-10000,-10000),4);
  QLinearGradient bg(0,0,width(),height());bg.setColorAt(0,QColor("#040d1c"));bg.setColorAt(.5,QColor("#061729"));bg.setColorAt(1,QColor("#020812"));p->fillRect(boundingRect(),bg);
  QRadialGradient nebula(QPointF(width()*.65,height()*.32),width()*.65);nebula.setColorAt(0,QColor(18,61,102,58));nebula.setColorAt(.45,QColor(10,39,76,20));nebula.setColorAt(1,Qt::transparent);p->fillRect(boundingRect(),nebula);
  for(int i=0;i<stars.size();i++){p->setPen(QColor(137,188,216,i%5==0?115:45));p->drawPoint(QPointF(stars[i].x()*width(),stars[i].y()*height()));}
