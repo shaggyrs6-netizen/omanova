@@ -23,11 +23,17 @@
 #include "startupoptions.h"
 int main(int argc,char**argv){
  QGuiApplication app(argc,argv);app.setApplicationName("Mission Control Preview");app.setDesktopFileName("omanova-mission-control-preview");QQuickStyle::setStyle("Basic");
- const bool wallpaper=app.arguments().contains("--wallpaper");
+ const auto args = app.arguments();
+ const bool wallpaper = args.contains("--wallpaper");
+ const bool halfResolution = args.contains("--wallpaper-half-resolution");
+ if (halfResolution && !wallpaper) {
+  qCritical("--wallpaper-half-resolution requires --wallpaper");
+  return 12;
+ }
  if(wallpaper && QGuiApplication::platformName()!="wayland"){qCritical("Wallpaper trial requires Wayland; no desktop changes made");return 12;}
- qmlRegisterType<Mission>("MissionControl",1,0,"MissionScene");QQmlApplicationEngine engine;engine.setInitialProperties({{"wallpaperMode",wallpaper}});engine.load(QUrl("qrc:/Main.qml"));if(engine.rootObjects().isEmpty())return 1;
+ qmlRegisterType<Mission>("MissionControl",1,0,"MissionScene");QQmlApplicationEngine engine;engine.setInitialProperties({{"wallpaperMode",wallpaper},{"halfResolution",halfResolution}});engine.load(QUrl("qrc:/Main.qml"));if(engine.rootObjects().isEmpty())return 1;
  auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());if(!window)return 2;
- auto args=app.arguments();auto mission=window->findChild<Mission*>("missionScene");
+ auto mission=window->findChild<Mission*>("missionScene");
  if(args.contains("--live")){
   QString data=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/omasky";
   mission->startLive(data+"/runtime",QCoreApplication::applicationDirPath()+"/../live_bridge.py",data);
@@ -56,7 +62,7 @@ int main(int argc,char**argv){
   controller.rootContext()->setContextProperty("wallpaperScene",mission);controller.rootContext()->setContextProperty("startupOptions",&startup);controller.load(QUrl("qrc:/WallpaperControl.qml"));
   if(controller.rootObjects().isEmpty())return 14;
   QObject::connect(&controller,&QQmlEngine::quit,&app,&QCoreApplication::quit);
-  if (args.contains("--wallpaper-frame-stats")) mission->enableFrameDiagnostics(window);
+  if (args.contains("--wallpaper-frame-stats")) mission->enableFrameDiagnostics(window, halfResolution);
   window->show();
   if(args.contains("--startup-self-test")){
    const auto config=qEnvironmentVariable("XDG_CONFIG_HOME");

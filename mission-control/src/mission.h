@@ -34,7 +34,7 @@ public:
  void applyFrame(QJsonObject data);
  void configureWallpaperPower(const QString &config, const QString &supplies = "/sys/class/power_supply");
  void watchWallpaperDisplay(const QString &socketPath, const QString &outputName);
- void enableFrameDiagnostics(QQuickWindow *wallpaperWindow);
+ void enableFrameDiagnostics(QQuickWindow *wallpaperWindow, bool halfResolution);
  bool wallpaperSuspended() const { return m_wallpaperSuspended; }
  bool livePolling() const { return refresh.isActive(); }
  int wallpaperFrameRate() const { return m_wallpaperRate; }
@@ -68,6 +68,7 @@ private:
  QTimer frameReportTimer;
  QElapsedTimer frameReportClock;
  std::atomic_bool frameDiagnostics{false};
+ std::atomic_int paintWidth{0}, paintHeight{0};
  std::atomic<quint64> animationTicks{0}, scenePaints{0}, frameSwaps{0};
  QJsonObject liveStation(int i)const;
  QPointF skyPoint(double az,double el,const QRectF&r)const;

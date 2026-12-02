@@ -98,7 +98,7 @@ void Mission::syncAnimationTimer() {
  timer.start(interval);
 }
 
-void Mission::enableFrameDiagnostics(QQuickWindow *wallpaperWindow) {
+void Mission::enableFrameDiagnostics(QQuickWindow *wallpaperWindow, bool halfResolution) {
  if (frameDiagnostics.exchange(true, std::memory_order_relaxed)) return;
 
  // The wallpaper and its controls have separate windows. Count only the wallpaper.
@@ -107,10 +107,16 @@ void Mission::enableFrameDiagnostics(QQuickWindow *wallpaperWindow) {
  }, Qt::DirectConnection);
  frameReportTimer.setInterval(5000);
  frameReportTimer.setTimerType(Qt::CoarseTimer);
- connect(&frameReportTimer, &QTimer::timeout, this, [this] {
+ connect(&frameReportTimer, &QTimer::timeout, this, [this, wallpaperWindow, halfResolution] {
   const auto elapsed = frameReportClock.restart();
   const QJsonObject report{
    {"interval_ms", elapsed},
+   {"scene_scale", halfResolution ? 0.5 : 1.0},
+   {"paint_width_px", paintWidth.load(std::memory_order_relaxed)},
+   {"paint_height_px", paintHeight.load(std::memory_order_relaxed)},
+   {"wallpaper_width", wallpaperWindow->width()},
+   {"wallpaper_height", wallpaperWindow->height()},
+   {"wallpaper_device_pixel_ratio", wallpaperWindow->effectiveDevicePixelRatio()},
    {"configured_fps", configuredWallpaperRate},
    {"effective_fps", m_wallpaperRate},
    {"animation_running", timer.isActive()},
@@ -335,8 +341,11 @@ void Mission::drawEarth(QPainter*p,QRectF area){
  }
 }
 void Mission::paint(QPainter*p){
- if (frameDiagnostics.load(std::memory_order_relaxed))
+ if (frameDiagnostics.load(std::memory_order_relaxed)) {
+  paintWidth.store(p->device()->width(), std::memory_order_relaxed);
+  paintHeight.store(p->device()->height(), std::memory_order_relaxed);
   scenePaints.fetch_add(1, std::memory_order_relaxed);
+ }
  p->setRenderHint(QPainter::Antialiasing);hits.fill(QPointF(-10000,-10000),4);
  QLinearGradient bg(0,0,width(),height());bg.setColorAt(0,QColor("#040d1c"));bg.setColorAt(.5,QColor("#061729"));bg.setColorAt(1,QColor("#020812"));p->fillRect(boundingRect(),bg);
  QRadialGradient nebula(QPointF(width()*.65,height()*.32),width()*.65);nebula.setColorAt(0,QColor(18,61,102,58));nebula.setColorAt(.45,QColor(10,39,76,20));nebula.setColorAt(1,Qt::transparent);p->fillRect(boundingRect(),nebula);

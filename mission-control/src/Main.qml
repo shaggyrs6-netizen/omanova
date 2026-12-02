@@ -6,6 +6,7 @@ import MissionControl 1.0
 ApplicationWindow {
  id: win
  property bool wallpaperMode: false
+ property bool halfResolution: false
  visible: !wallpaperMode
  width: 1440; height: 940
  minimumWidth: wallpaperMode?0:760; minimumHeight: wallpaperMode?0:740
@@ -69,7 +70,17 @@ ApplicationWindow {
   InstrumentFrame {
    Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: win.width<1050?200:290
    edge:"#2e6073";topFill:"#04101e";bottomFill:"#020710";clip: true;emphasis:true
-   MissionScene { id: scene; objectName: "missionScene"; anchors.fill:parent; anchors.topMargin:42; anchors.bottomMargin:52 }
+   MissionScene {
+    id: scene
+    objectName: "missionScene"
+    anchors.fill: parent
+    anchors.topMargin: 42
+    anchors.bottomMargin: 52
+    // Qt applies the output pixel ratio to both sizes. Keep the scene layout fixed.
+    textureSize: win.halfResolution
+                 ? Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+                 : Qt.size(0, 0)
+   }
    InstrumentFrame {anchors.top:parent.top;anchors.horizontalCenter:parent.horizontalCenter;anchors.topMargin:10;width:172;height:30;visible:win.width>1050;topFill:"#092534";edge:win.accent
     Copy {anchors.centerIn:parent;text:(scene.selection===0?"ISS":"TIANGONG")+qsTr(" SELECTED");font.pixelSize:12;font.letterSpacing:1;color:win.accent}
    }
