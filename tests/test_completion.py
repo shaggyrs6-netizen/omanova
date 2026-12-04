@@ -50,6 +50,15 @@ class CompletionTests(unittest.TestCase):
   windows=[w for row in r['rows'] for w in row['windows']];self.assertTrue(windows)
   for w in windows:
    self.assertEqual(w['event']['visibility'],'unconfirmed');self.assertFalse(w['event']['recommended']);self.assertGreaterEqual(w['event']['look']['el'],20)
+ def test_finder_default_tracks_daylight_and_preserves_explicit_night(self):
+  from observatory.field.field import catalogue
+  self.assertEqual(len(catalogue()), 263)
+  with patch('observatory.field.field.catalogue', return_value=[]):
+   pre_dawn = datetime(2026, 12, 4, 9, tzinfo=timezone.utc)
+   daylight = datetime(2026, 12, 4, 15, tzinfo=timezone.utc)
+   self.assertEqual(finder({}, True, pre_dawn)['night'], '2026-12-03')
+   self.assertEqual(finder({}, True, daylight)['night'], '2026-12-04')
+   self.assertEqual(finder({'night': '2026-12-03'}, True, daylight)['night'], '2026-12-03')
  def test_saved_horizon_blocks_finder_targets(self):
   p={'name':'public test','lat':36.1627,'lon':-86.7816,'elevation':0,'timezone':'America/Chicago','horizon':[{'name':'wall','from':0,'to':360,'height':90}],'observingHeight':1.7,'useTerrain':False}
   with patch('observatory.field.field.point',return_value=(p,None)):r=finder({'night':'2026-11-14'},True,NOW)

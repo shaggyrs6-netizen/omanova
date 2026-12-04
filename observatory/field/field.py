@@ -1,9 +1,10 @@
 """Local destination catalogue and small, cached-kernel sky finder. No network calls."""
 import argparse
 from contextlib import closing
-from datetime import UTC,datetime,timedelta
+from datetime import UTC,date,datetime,timedelta
 import hashlib,json,math,os,sys
 from pathlib import Path
+from zoneinfo import ZoneInfo
 ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from astronomy import iso,utc,DIRECTIONS
 from worker import read,write,lock,DEFAULT_STATE,location,settings_at
@@ -63,32 +64,72 @@ def sites(source='active',fixture=False,now=None):
             'origin':'Public Nashville sample' if fixture else 'Active location' if source=='active' else source.replace('-',' ').title(),
             'distanceBasis':'Great-circle straight-line distance, not a road route, drive time or access permission. Coordinates are approximate site reference points.'}
 
+def catalogue():
+    from skyfield.api import load_constellation_names
+    names = dict(load_constellation_names())
+    return [
+        {**target, 'constellationName': names.get(target.get('constellation', ''), target.get('constellation', '')),
+         'kind': 'landmark' if target['id'] in LANDMARK_IDS else 'deep-sky'}
+        for target in CAT['landmarks'] + CAT['targets']
+    ]
+
+
 def finder(request,fixture=False,now=None):
-    from skyfield.api import load,load_file,wgs84,Star,load_constellation_names
+    from skyfield.api import load,load_file,wgs84,Star
     from skyfield import almanac
     import numpy as np
     now=now or datetime.now(UTC);source=request.get('source','active');p,terrain=point(source,fixture)
-    tz=p['timezone'];local=now.astimezone(__import__('zoneinfo').ZoneInfo(tz))
-    day=__import__('datetime').date.fromisoformat(request.get('night') or (local.date()-timedelta(days=local.hour<12)).isoformat())
+    tz=p['timezone'];local=now.astimezone(ZoneInfo(tz))
+    requested_night = request.get('night')
+    day = date.fromisoformat(requested_night) if requested_night else local.date()
     if not 2000<=day.year<=2050:raise ValueError('Choose a night from 2000 to 2050')
-    start,end=night_bounds(day,tz);ts=load.timescale(builtin=True);rows=[]
-    constellations = dict(load_constellation_names())
+    ts=load.timescale(builtin=True);rows=[]
     selected=equipment_profile() if not fixture else __import__('observatory.equipment.equipment',fromlist=['profile']).profile({})
     with closing(load_file(str(ROOT/'assets/de440s.bsp'))) as eph:
         observer=eph['earth']+wgs84.latlon(p['lat'],p['lon'],elevation_m=p['elevation']+p.get('observingHeight',1.7))
         def sun(t):return observer.at(t).observe(eph['sun']).apparent().altaz()[0].degrees
+
+        if not requested_night and local.hour < 12 and sun(ts.from_datetime(now)) < -6:
+            day -= timedelta(days=1)
+        start, end = night_bounds(day, tz)
+        # Every target searches the same five-minute grid first. Refined
+        # crossings use their own times and fall back to an exact evaluation.
+        grid_time = grid_observer = grid_sun = None
+        start_time = ts.from_datetime(start)
+        start_observer = observer.at(start_time)
+        start_sun = start_observer.observe(eph['sun']).apparent().altaz()[0].degrees
+
+        def search_sample(t):
+            nonlocal grid_time, grid_observer, grid_sun
+            if not t.shape and t.whole == start_time.whole and t.tt_fraction == start_time.tt_fraction:
+                return start_observer, start_sun
+            if grid_time is None and t.shape and t.shape[0] > 200:
+                grid_time = t
+                grid_observer = observer.at(t)
+                grid_sun = grid_observer.observe(eph['sun']).apparent().altaz()[0].degrees
+            if (t is grid_time or (grid_time is not None and t.shape == grid_time.shape
+                    and np.array_equal(t.whole, grid_time.whole)
+                    and np.array_equal(t.tt_fraction, grid_time.tt_fraction))):
+                return grid_observer, grid_sun
+            at = observer.at(t)
+            return at, at.observe(eph['sun']).apparent().altaz()[0].degrees
+
         def dark(t):return sun(t)<=-18
         def moonfree(t):return dark(t)&(observer.at(t).observe(eph['moon']).apparent().altaz()[0].degrees<0)
         dark.step_days=moonfree.step_days=1/48
         ds=list(intervals(ts,start,end,dark));ms=list(intervals(ts,start,end,moonfree))
         darkness={'darkHours':round(sum((b-a).total_seconds() for a,b in ds)/3600,1),'moonFreeHours':round(sum((b-a).total_seconds() for a,b in ms)/3600,1),
                   'basis':'Astronomical darkness (Sun below −18°) and Moon-below-horizon time; not a Bortle/SQM or light-pollution estimate. Cloud and glare remain unknown.'}
-        for target in CAT['landmarks']+CAT['targets']:
-            body=Star(ra_hours=target['ra'],dec_degrees=target['dec']);landmark=target in CAT['landmarks'];threshold=-6 if landmark else -18
+        for target in catalogue():
+            body=Star(ra_hours=target['ra'],dec_degrees=target['dec']);landmark=target['kind']=='landmark';threshold=-6 if landmark else -18
             def position(t):return observer.at(t).observe(body).apparent().altaz()
             def clear(t):
-                alt,az,_=position(t)
-                return (sun(t)<=threshold)&(alt.degrees>=20)&(alt.degrees>combined_altitude(az.degrees,p['horizon'],terrain))
+                at, sun_altitude = search_sample(t)
+                allowed = sun_altitude <= threshold
+                if not np.any(allowed):
+                    return allowed
+                alt, az, _ = at.observe(body).apparent().altaz()
+                return allowed & (alt.degrees >= 20) & (alt.degrees > combined_altitude(az.degrees, p['horizon'], terrain))
             clear.step_days=1/288
             windows=[]
             for a,b in intervals(ts,start,end,clear):
@@ -100,17 +141,22 @@ def finder(request,fixture=False,now=None):
                    'visibility':'unconfirmed','conditions':{'label':'Uncertain','reason':'No forecast is fetched by the finder'},'recommended':False,'reason':target['hint'],
                    'source':target.get('source',CAT['coordinateSource']),'valid_until':iso(now+timedelta(hours=2))}
                 assessment=match(r,selected,now,include_field=False)
-                windows.append({'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
+                moon_free_seconds = sum(max(0, (min(b, right)-max(a, left)).total_seconds()) for left, right in ms)
+                windows.append({'moonFreeSeconds': round(moon_free_seconds), 'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
                     'moonAltitude':round(moonalt),'moonPercent':round(100*float(almanac.fraction_illuminated(eph,'moon',ts.from_datetime(when))))})
-            constellation = target.get('constellation', '')
-            rows.append({**target,'constellationName': constellations.get(constellation, constellation), 'kind':'landmark' if landmark else 'deep-sky','windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
+            rows.append({**target,'windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
     return {'source':source,'fixture':fixture,'night':day.isoformat(),'zone':tz,'generated':iso(now),'rows':rows,'darkness':darkness,
+            'nightEnd':iso(end),
+            'skyline':{'sectors':p['horizon'],'terrain':terrain['samples'] if terrain else []},
             'horizon':'Saved manual sectors and enabled terrain applied; no new terrain downloads.','limits':'Rounded J2000/ICRS centres from the original finder and OpenNGC. Minimum 20° elevation; twilight for bright landmarks, astronomical darkness for deep-sky targets. No GO, weather guarantee, refraction or telescope alignment solution.'}
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--state',required=True,type=Path);parser.add_argument('--fixture',action='store_true');parser.add_argument('action',choices=('sites','finder'));args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--state',required=True,type=Path);parser.add_argument('--fixture',action='store_true');parser.add_argument('action',choices=('sites','finder','catalogue'));args=parser.parse_args()
     state=args.state.resolve()
     if state!=LIVE_STATE.resolve() and not state.is_relative_to((ROOT/'.preview').resolve()):raise ValueError('Use the dedicated field state')
+    if args.action == 'catalogue':
+        print(json.dumps(catalogue()))
+        return
     os.umask(0o077);raw=sys.stdin.buffer.readline(8193)
     if len(raw)>8192 or not raw.endswith(b'\n'):raise ValueError('Expected a bounded request')
     request=json.loads(raw)
