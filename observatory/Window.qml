@@ -91,8 +91,11 @@ ShellRoot {
             property string selectedEventId: ""
             property var logDraftRequest: null
             property int logDraftSequence: 0
-            readonly property var event: sky.events.find(row => row.id === selectedEventId) || sky.featured ||
-                (pageId === "conditions" ? sky.events.find(row => !!sky.bestWindow(row)) : null)
+            readonly property var selectedEvent: sky.events.find(row => row.id === selectedEventId) || sky.featured
+            readonly property var event: pageId !== "conditions" ? selectedEvent :
+                windowMatchesNight(sky.bestWindow(selectedEvent)) ? selectedEvent :
+                nightModel.current && nightModel.source === "active"
+                    ? sky.events.find(row => windowMatchesNight(sky.bestWindow(row))) ?? null : null
             readonly property bool staleOrbit: event?.confidence === "Stale orbit"
             readonly property var viewing: sky.bestWindow(event)
             readonly property var forecast: viewing ? viewing.conditions : null
@@ -113,6 +116,12 @@ ShellRoot {
             readonly property bool showingPlanets: pageId === "planets"
             readonly property bool ownScroll: ["planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
+            function windowMatchesNight(window) {
+                return nightModel.current && nightModel.source === "active" && !!window &&
+                    Date.parse(window.end.time) > Date.parse(nightModel.dataSet.start) &&
+                    Date.parse(window.start.time) < Date.parse(nightModel.dataSet.end)
+            }
+            readonly property bool showPassConditions: windowMatchesNight(viewing)
             property var orbitTarget: null
             property real scrub: -1
             readonly property real riseTime: event ? Date.parse(event.start) : 0
@@ -400,6 +409,14 @@ ShellRoot {
                     }
                 }
                 Rule {}
+                NightSelection {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: ui.gutter
+                    Layout.rightMargin: ui.gutter
+                    Layout.bottomMargin: 4
+                    visible: ["overview", "conditions", "sky-finder", "my-night"].includes(ui.pageId)
+                    context: nightModel
+                }
                 ScrollView {
                     id: scroll
                     visible: !ui.ownScroll
@@ -473,10 +490,10 @@ ShellRoot {
                     id: myNightLoader
                     Layout.fillWidth:true;Layout.fillHeight:true
                     visible:ui.pageId === "my-night";active:ui.extendedPages
-                    sourceComponent:Component {MyNightPages.MyNightPage {sky:ui.skyModel;onOpenEquipment:ui.navigate("equipment");onRecordObservation:selected=>ui.startObservation(selected)}}
+                    sourceComponent:Component {MyNightPages.MyNightPage {sky:ui.skyModel;nightContext:nightModel;onOpenEquipment:ui.navigate("equipment");onRecordObservation:selected=>ui.startObservation(selected)}}
                 }
                 Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sites";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"sites";skyModel:sky}}}
-                Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sky-finder";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"finder";skyModel:sky;canAddToNight:ui.extendedPages;onOpenEquipment:ui.navigate("equipment");onAddToNight:key=>ui.addToNight("target",key)}}}
+                Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sky-finder";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"finder";skyModel:sky;nightContext:nightModel;canAddToNight:ui.extendedPages;onOpenEquipment:ui.navigate("equipment");onAddToNight:key=>ui.addToNight("target",key)}}}
                 Loader {
                     id: finalSkyLoader
                     Layout.fillWidth:true;Layout.fillHeight:true
@@ -649,7 +666,25 @@ ShellRoot {
                 ColumnLayout {
                     spacing: 18
                     App.PageHeader {Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter;Layout.topMargin:ui.gutter;eyebrow:"TONIGHT";title:"Conditions"}
+                    WholeNightConditions {
+                        Layout.leftMargin: ui.gutter
+                        Layout.rightMargin: ui.gutter
+                        context: nightModel
+                    }
+                    App.PageHeader {
+                        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+                        eyebrow:"CONDITIONS";title:qsTr("Station viewing window")
+                    }
+                    Copy {
+                        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+                        visible: !ui.showPassConditions
+                        text: nightModel.source === "active"
+                            ? qsTr("No station viewing window for this night.")
+                            : qsTr("Station conditions use the active location.")
+                        color: ui.muted
+                    }
                     App.ViewPanel {
+                        visible: ui.showPassConditions
                         appearance:"mission"
                         Layout.fillWidth: true
                         Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
@@ -672,6 +707,7 @@ ShellRoot {
                         }
                     }
                     GridLayout {
+                        visible: ui.showPassConditions
                         columns: width < 580 ? 1 : 2
                         Layout.fillWidth: true
                         Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
@@ -712,17 +748,23 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.leftMargin: ui.gutter
                         Layout.rightMargin: ui.gutter
-                        hours: nightModel.current && sky.data?.settings?.weather === true &&
-                            sky.now >= Date.parse(nightModel.dataSet?.weatherFetched) &&
-                            sky.now - Date.parse(nightModel.dataSet?.weatherFetched) < 21600000 ?
-                            nightModel.dataSet.opticalHours || [] : []
+                        visible: extraWeather.checked && nightModel.weatherCurrent
+                        hours: nightModel.weatherCurrent ? nightModel.dataSet.hours : []
                         weatherEnabled: sky.data?.settings?.weather === true
                         fixture: sky.fixture
                         distanceLabel: metres => sky.formatDistance(metres / 1000, 1)
                     }
+                    CheckBox {
+                        id: extraWeather
+                        Layout.leftMargin: ui.gutter
+                        visible: nightModel.weatherCurrent
+                        text: qsTr("Show atmospheric details")
+                        palette.windowText: ui.ink
+                        palette.text: ui.ink
+                    }
                     App.InstrumentCard {
                         Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
-                        visible:ui.hours.length>0
+                        visible:ui.showPassConditions && ui.hours.length>0
                         Tag {text:qsTr("FORECAST HOURS · LOCAL TIME")}
                         Flow {
                             Layout.fillWidth:true;spacing:12
@@ -783,6 +825,15 @@ ShellRoot {
                 return ui.startObservation({name:"SIMULATED · ISS observation",assessment:"Sample exercise only",kind:"station"})
             }
             function navigate(id: string): bool { return ui.navigate(id) }
+            function sampleNight(source: string, night: string): bool {
+                return sky.fixture && nightModel.select(source, night)
+            }
+            function sampleNightState(): string {
+                if (!sky.fixture) return ""
+                return JSON.stringify({current:nightModel.current, source:nightModel.source, night:nightModel.dataSet?.night,
+                    zone:nightModel.dataSet?.zone, hours:nightModel.dataSet?.hours?.length, weather:nightModel.weatherCurrent,
+                    stationWindow:ui.showPassConditions, error:nightModel.error})
+            }
             function freshness(): string {
                 return JSON.stringify({stale:sky.snapshotStale, planningStale:sky.plannerStale, next:sky.nextOpportunity?.id||null, verdict:ui.verdict, picks:ui.pageId==="overview"?(ui.screenItem?.picks?.length??0):null, mismatch:sky.runtimeMismatch})
             }

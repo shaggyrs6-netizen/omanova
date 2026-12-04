@@ -2,7 +2,6 @@
 import argparse
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
-import hashlib
 import json
 import math
 import os
@@ -23,8 +22,7 @@ from observatory.offline import offline
 from observatory.trips.horizon import place_key
 from observatory.trips.terrain import combined_altitude
 from observatory.trips.trips import local_stamp, night_bounds, system_zone
-from worker import DEFAULT_STATE, DEMO_NOW, forecast_key, location, lock, read, settings_at, write
-from conditions import weather_hours
+from worker import DEFAULT_STATE, DEMO_NOW, location, lock, read, settings_at, write
 
 SOURCES = ('active', 'trip-home', 'trip-destination')
 PLANETS = {'Mercury':'mercury', 'Venus':'venus', 'Mars':'mars barycenter',
@@ -184,21 +182,10 @@ def event_chart(pick, context, place, start, end, now, fixture, terrain, eph, ts
     return points, row, note, eligible and not stale and row['look']['el'] is not None
 
 
-def weather(data, context, place, source, now, fixture):
+def weather(data, context, place, source, now):
     settings, _, _, active, _ = context
-    if fixture:
-        return {}, None, 'Weather unknown in this sample.'
-    if source=='active' or (active and place_key(place)==place_key(active)):
-        return cached_clouds(data, {'settings': settings, 'place': place}, now)
-    config = read(trip_state()/'trip.json', {})
-    key = forecast_key(place)
-    cache = read(trip_state()/('weather-'+hashlib.sha256(key.encode()).hexdigest()[:16]+'.json'), {})
-    if config.get('weather') is True and fresh(cache.get('fetched'), now, 21600):
-        try:
-            return weather_hours(cache['data']),cache['fetched'],'Cached destination forecast.'
-        except (KeyError, ValueError, TypeError):
-            pass
-    return {}, None, 'No fresh cached forecast for this destination.'
+    forecast_directory = None if source == 'active' or (active and place_key(place) == place_key(active)) else trip_state()
+    return cached_clouds(data, {'settings': settings, 'place': place}, now, forecast_directory)
 
 
 def get_point(source, fixture, active):
@@ -241,7 +228,7 @@ def build(plan, context, data, fixture, now, selected):
         return frame,[]
     ts = load.timescale(builtin=True)
     site = wgs84.latlon(place['lat'],place['lon'],elevation_m=place['elevation']+place.get('observingHeight',1.7))
-    clouds, fetched, weather_note = weather(data,context,place,source,now,fixture)
+    clouds, fetched, weather_note = weather(data,context,place,source,now)
     eligible_rows = []
     with closing(load_file(str(ROOT/'assets/de440s.bsp'))) as eph:
         for pick, summary in zip(plan['picks'],rows):
@@ -315,6 +302,12 @@ def run(state,data,offline_state,fixture,request,now):
     default_night=(local.date()-timedelta(days=local.hour<12)).isoformat()
     with lock(state):
         plan = read(state/'plan.json', {'source':'active','night':default_night,'picks':[]})
+        shared = request.get('context')
+        if shared is not None:
+            shared_source = shared.get('source')
+            if shared_source not in SOURCES:
+                raise ValueError('Choose a location.')
+            shared_night = checked_night(shared['night']).isoformat()
         action=request.get('action','view')
         selected=request.get('selected','')
         if action=='configure':
@@ -356,6 +349,10 @@ def run(state,data,offline_state,fixture,request,now):
             raise ValueError('Unknown action.')
         if action in ('configure','add','remove'):
             write(state/'plan.json',plan)
+        # Viewing a different shared night does not rewrite saved picks or their
+        # previously configured default night and location.
+        if shared is not None:
+            plan = {**plan, 'source': shared_source, 'night': shared_night}
         frame, eligible = build(plan,context,data,fixture,now,selected)
         frame['exportable'] = len(eligible)
         if action=='export':

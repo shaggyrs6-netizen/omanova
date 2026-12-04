@@ -1,6 +1,7 @@
 """Usability data must remain local and must not hide freshness/identity gaps."""
 from datetime import datetime, UTC, timedelta
 import json
+import hashlib
 import os
 from pathlib import Path
 import socket
@@ -55,3 +56,34 @@ class UsabilityTests(unittest.TestCase):
             self.assertEqual(cached_clouds(p,snapshot,now)[0],{})
             snapshot['settings']['weather']=True
             self.assertEqual(cached_clouds(p,snapshot,now)[0],{})
+
+    def test_selected_night_uses_only_its_location_and_eligible_weather(self):
+        from conditions import FORECAST_FIELDS
+        from observatory.field.field import point
+        now = datetime(2026, 11, 9, 23, tzinfo=UTC)
+        home, _ = point('active', True)
+        destination, _ = point('trip-destination', True)
+        snapshot = {'demo': True, 'place': {**home, 'id':'test-home'}, 'settings': {'weather': True}}
+        selected = {'source':'trip-destination', 'night':'2026-11-09'}
+        hours = {'time': [(now + timedelta(hours=i)).isoformat() for i in range(3)]}
+        hours.update({field: [20] * 3 for field in FORECAST_FIELDS})
+        hours.update(temperature_2m=[8] * 3, dew_point_2m=[7] * 3, cloud_cover_low=[11] * 3)
+        cache = {'fetched': now.isoformat(), 'data': {'hourly': hours}}
+        with tempfile.TemporaryDirectory() as d, patch.object(socket, 'socket', side_effect=AssertionError('No network')):
+            state = Path(d)
+            (state/'weather.json').write_text(json.dumps({**cache, 'key':forecast_key(home)}))
+            with patch('observing_context.trip_state', return_value=state):
+                no_destination = build(state, snapshot, now, selection=selected)
+                self.assertEqual((no_destination['night'], no_destination['zone']), ('2026-11-09', 'Europe/London'))
+                self.assertIsNone(no_destination['weatherFetched'])
+                key = hashlib.sha256(forecast_key(destination).encode()).hexdigest()[:16]
+                (state/f'weather-{key}.json').write_text(json.dumps(cache))
+                available = build(state, snapshot, now, selection=selected)
+                row = next(row for row in available['hours'] if row['cloud'] is not None)
+                self.assertEqual((row['cloud'], row['cloudLow'], row['dewRisk']), (20, 11, 'High'))
+                self.assertTrue(any(row['cloud'] is None for row in available['hours']))
+                outside = build(state, snapshot, now, selection={**selected,'night':'2026-12-01'})
+                self.assertIsNone(outside['weatherFetched'])
+                snapshot['settings']['weather'] = False
+                paused = build(state, snapshot, now, selection=selected)
+                self.assertTrue(all(row['cloud'] is None and row['dewRisk'] is None for row in paused['hours']))

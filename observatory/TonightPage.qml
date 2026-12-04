@@ -15,23 +15,23 @@ ColumnLayout {
     signal openEvents()
     signal openSettings()
     signal openOrbit(var target)
-    readonly property bool weatherCurrent: sky.data?.settings?.weather === true && !!strip?.weatherFetched &&
-        sky.now >= Date.parse(strip.weatherFetched) && sky.now - Date.parse(strip.weatherFetched) < 21600000
+    readonly property bool weatherCurrent: night.weatherCurrent
     spacing: 14
-    readonly property bool nightCurrent: night.current
-    readonly property var strip: nightCurrent ? night.dataSet : null
-    readonly property double end: strip ? Date.parse(strip.end) : sky.now+86400000
-    readonly property var picks: Tonight.select(sky.plannedEvents, sky.now, sky.plannerStale,
-        sky.data?.settings?.observing?.interests || [],
-        row => !sky.applyEquipmentProfile || sky.equipmentMatches(row), end)
-    readonly property var brief: Tonight.brief(picks, strip, sky.now,
-        sky.snapshotStale || sky.plannerStale, weatherCurrent)
+    readonly property var strip: night.current ? night.dataSet : null
+    readonly property bool activeNight: night.source === "active" && !!strip
+    readonly property double start: Date.parse(strip?.start)
+    readonly property double end: Date.parse(strip?.end)
+    readonly property var picks: activeNight ? Tonight.select(
+        sky.plannedEvents.filter(row => Date.parse(row.end) > start),
+        sky.now, sky.plannerStale, sky.data?.settings?.observing?.interests || [],
+        row => !sky.applyEquipmentProfile || sky.equipmentMatches(row), end) : []
+    readonly property var brief: !strip ? {status: night.error || qsTr("Loading the selected night…")} :
+        Tonight.brief(picks, strip, sky.now, activeNight && sky.snapshotStale, weatherCurrent)
     readonly property string briefTime: brief.start ? brief.window + " " + clock(brief.start)
-        + (brief.end ? "–" + clock(brief.end) : "")
-        + " · " + Qt.formatDateTime(new Date(brief.start), "ddd d MMM") + " local time" : ""
+        + (brief.end ? "–" + clock(brief.end) : "") + " · " + strip.zone : ""
     readonly property string briefDirection: brief.direction && Number.isFinite(brief.elevation)
         ? qsTr("Look %1 · %2° up").arg(brief.direction).arg(Math.round(brief.elevation)) : ""
-    function clock(t) {return t ? Qt.formatDateTime(new Date(t),"HH:mm") : "Unavailable"}
+    function clock(t) { return night.clock(t) }
     component Copy: Text {
         Layout.fillWidth:true;wrapMode:Text.Wrap;textFormat:Text.PlainText
         color:App.Palette.ink;font.pixelSize:14
@@ -43,7 +43,7 @@ ColumnLayout {
         spacing: 8
         App.PageHeader { eyebrow: qsTr("TONIGHT"); title: qsTr("Worth going out tonight?") }
         Copy { text: page.brief.status; font.pixelSize: 22; font.bold: true; color: App.Palette.accent }
-        Copy { text: page.brief.summary; visible: !!text }
+        Copy { text: page.brief.summary || ""; visible: !!text }
         Copy { text: page.briefTime; visible: !!text }
         Copy { text: page.briefDirection; visible: !!text }
         Copy { text: page.brief.safety || ""; visible: !!text; color: App.Palette.warning }
@@ -68,7 +68,7 @@ ColumnLayout {
         parent: Overlay.overlay
         sample: page.sky.fixture
         titleText: page.brief.status
-        detailText: page.brief.summary
+        detailText: page.brief.summary || ""
         timingText: [page.briefTime, page.briefDirection, page.brief.safety].filter(Boolean).join("\n")
         dewText: page.brief.dew ? qsTr("Dew risk · %1").arg(page.brief.dew.toLowerCase()) : ""
     }
@@ -76,6 +76,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.topMargin: 8
         sky: page.sky; strip: page.strip; weatherCurrent: page.weatherCurrent
+        stationContext: page.activeNight; clock: value => page.clock(value)
         onOpenOrbit: target => page.openOrbit(target)
     }
     App.PageHeader {
@@ -91,7 +92,7 @@ ColumnLayout {
         ColumnLayout {
             id:nightBody;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:16;spacing:10
             Copy {text:page.strip ? "Night of "+page.strip.night+" · "+page.strip.zone : "Night strip";font.weight:Font.DemiBold;font.pixelSize:18}
-            Copy {text:page.strip ? "Sunset "+page.clock(page.strip.sunset)+" · Sunrise "+page.clock(page.strip.sunrise) : page.night.error || (!page.sky.data?.place ? "Set your location in Settings to see the night strip." : "Calculating from cached astronomy and weather…");color:App.Palette.muted}
+            Copy {text:page.strip ? "Sunset "+(page.strip.sunsetLabel || "—")+" · Sunrise "+(page.strip.sunriseLabel || "—") : page.night.error || (!page.sky.data?.place ? "Set your location in Settings to see the night strip." : "Calculating from cached astronomy and weather…");color:App.Palette.muted}
             Copy {visible:page.sky.snapshotStale;text:"Snapshot stale · this strip is context only. Refresh or check the worker before observing.";color:App.Palette.warning}
             // The strip scrolls at small widths rather than shrinking labels beyond readability.
             Flickable {
@@ -115,7 +116,7 @@ ColumnLayout {
                                 Text {anchors.centerIn:parent;text:hourCell.modelData.light==="dark"?"D":hourCell.modelData.light==="twilight"?"T":"☀";color:App.Palette.ink;font.pixelSize:12;textFormat:Text.PlainText}
                             }
                             Text {text:hourCell.modelData.moonUp?"Moon":"—";color:App.Palette.muted;font.pixelSize:11;textFormat:Text.PlainText}
-                            Text {text:page.sky.data?.settings?.weather === true && page.strip.weatherFetched && page.sky.now-Date.parse(page.strip.weatherFetched)<21600000 && page.sky.now>=Date.parse(page.strip.weatherFetched) && hourCell.modelData.cloud!==null ? hourCell.modelData.cloud+"%":"?";color:App.Palette.ink;font.pixelSize:11;textFormat:Text.PlainText}
+                            Text {text:page.weatherCurrent && hourCell.modelData.cloud!==null ? hourCell.modelData.cloud+"%":"?";color:App.Palette.ink;font.pixelSize:11;textFormat:Text.PlainText}
                             Text {
                                 readonly property int count:page.picks.filter(p => Date.parse(p.start)>=Date.parse(hourCell.modelData.time) && Date.parse(p.start)<Date.parse(hourCell.modelData.time)+3600000).length
                                 text:count?"• "+count:"";color:App.Palette.accent;font.pixelSize:11;textFormat:Text.PlainText
@@ -132,12 +133,13 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth:true;Layout.leftMargin:24;Layout.rightMargin:24
-        Copy {text:page.strip?"Opportunities for this night":"Opportunities in the next 24 hours";font.pixelSize:22;font.weight:Font.DemiBold}
+        Copy {text:qsTr("Opportunities for this night");font.pixelSize:22;font.weight:Font.DemiBold}
         App.ActionButton {text:"All events";onClicked:page.openEvents()}
     }
     Copy {
         Layout.leftMargin:24;Layout.rightMargin:24
-        text: page.sky.plannerStale ? "Planning data is missing or stale. No current recommendations; all cached events remain available to inspect." :
+        text: page.night.source !== "active" ? qsTr("Event picks use the active location. Use Sky Finder or My Night to plan targets here.") :
+            page.sky.plannerStale ? "Planning data is missing or stale. No current recommendations; all cached events remain available to inspect." :
             !page.picks.length ? "No current suggestion matches this night, your interests and equipment. You can still inspect all events and their limitations." :
             "Best-ranked pick first, then upcoming opportunities in time order. Potential viewing is not a confirmed sighting."
         color:page.sky.plannerStale?App.Palette.warning:App.Palette.muted

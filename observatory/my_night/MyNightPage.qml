@@ -8,6 +8,15 @@ import Quickshell.Io
 Item {
     id: page
     required property var sky
+    property var nightContext: null
+    readonly property string sharedKey: nightContext?.contextKey ?? ""
+    property string requestContextKey: ""
+    onSharedKeyChanged: {
+        if (!nightContext) return
+        result = null
+        problem = notice = ""
+        if (visible && !busy && sharedKey) request("view")
+    }
     signal recordObservation(var selected)
     signal openEquipment()
     property string framingId:""
@@ -37,11 +46,14 @@ Item {
     readonly property string activePlace: JSON.stringify(sky.data?.place || {})
     onActivePlaceChanged: if (visible && result && !editing) request("view")
     function request(verb, args) {
-        if (busy || !state) return false
+        if (busy || !state || (nightContext && !sharedKey)) return false
         action=verb
         problem=""
         notice=""
-        pending=JSON.stringify(Object.assign({action:verb,selected:selected},args||{}))+"\n"
+        requestContextKey = sharedKey
+        const parameters = Object.assign({action:verb, selected:selected}, args || {})
+        if (nightContext) parameters.context = {source:nightContext.source, night:nightContext.dataSet.night}
+        pending = JSON.stringify(parameters) + "\n"
         requestPending=true
         helper.stdinEnabled=true
         helper.running=true
@@ -67,6 +79,10 @@ Item {
         onStarted:{write(page.pending);stdinEnabled=false}
         onExited: function(code) {
             page.requestPending=false
+            if (page.nightContext && page.requestContextKey !== page.sharedKey) {
+                if (page.visible && page.sharedKey) Qt.callLater(() => page.request("view"))
+                return
+            }
             try {
                 const data=JSON.parse(response.text)
                 if (code!==0 || data.failure) {
@@ -127,7 +143,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     Copy {text:"My Night";font.bold:true;font.pixelSize:30}
-                    App.ActionButton {text:page.configureOpen?"Hide settings":"Night & location";onClicked:page.configureOpen=!page.configureOpen}
+                    App.ActionButton {visible:!page.nightContext;text:page.configureOpen?"Hide settings":"Night & location";onClicked:page.configureOpen=!page.configureOpen}
                 }
                 Copy {text:[page.result?.place,page.result?.plan?.night,page.result?.zone].filter(Boolean).join("   ·   ");color:App.Palette.muted}
                 Flow {
@@ -302,7 +318,8 @@ Item {
         function summary():string {
             return JSON.stringify({busy:page.busy,picks:page.result?.rows?.length??0,
                 points:page.result?.chart?.points?.length??0,exportable:page.result?.exportable??0,
-                saved:!!page.guide,error:page.problem||page.result?.error||""})
+                saved:!!page.guide,error:page.problem||page.result?.error||"",
+                night:page.result?.plan?.night,source:page.result?.plan?.source,zone:page.result?.zone})
         }
         function fixtureAction(verb:string, key:string):bool {
             if (!page.sky.fixture) return false

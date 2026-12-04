@@ -13,14 +13,20 @@ ColumnLayout {
     required property var sky
     required property var strip
     required property bool weatherCurrent
+    property bool stationContext: true
+    property var clock: value => Qt.formatDateTime(new Date(value), "HH:mm")
+    function inNight(window) {
+        return Date.parse(window.end.time) > Math.max(sky.now, Date.parse(strip?.start)) &&
+            Date.parse(window.start.time) < Date.parse(strip?.end)
+    }
     signal openOrbit(var target)
     spacing: 10
 
-    readonly property var event: sky.snapshotStale ? null : sky.events.find(e =>
-        e.confidence !== "Stale orbit" && e.windows?.some(w => Date.parse(w.end.time) > sky.now))
-    readonly property var window: event?.windows.find(w => Date.parse(w.end.time) > sky.now)
+    readonly property var event: sky.snapshotStale || !stationContext ? null : sky.events.find(e =>
+        e.confidence !== "Stale orbit" && e.windows?.some(w => inNight(w)))
+    readonly property var window: event?.windows.find(w => inNight(w))
     readonly property var marker: window?.peak
-    readonly property var place: sky.data?.place
+    readonly property var place: stationContext ? sky.data?.place : null
     readonly property string key: event ? [place?.lat, place?.lon, event.id, sky.data?.orbit_fetched].join("/") : ""
     readonly property var cloud: {
         if (!marker || !weatherCurrent) return null
@@ -28,7 +34,7 @@ ColumnLayout {
         const hour = strip.hours.find(h => Date.parse(h.time) <= at && at < Date.parse(h.time) + 3600000)
         return Number.isFinite(hour?.cloud) ? hour.cloud : null
     }
-    readonly property string timeLabel: marker ? Qt.formatDateTime(new Date(marker.time), "HH:mm") : ""
+    readonly property string timeLabel: marker ? clock(marker.time) : ""
     property var trackData: null
     property var groundPass: null
     function loadTrack() {

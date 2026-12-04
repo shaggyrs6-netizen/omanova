@@ -12,6 +12,22 @@ Item {
  property string framingId:""
  property bool canAddToNight:false
  property var skyModel:null
+ property var nightContext: null
+ property string requestContextKey: ""
+ readonly property string sharedKey: nightContext?.contextKey ?? ""
+ onSharedKeyChanged: {
+  if (!nightContext) return
+  dataSet = null
+  finderResultReady = false
+  result = sharedKey ? "" : qsTr("Waiting for the selected night…")
+  Qt.callLater(syncNight)
+ }
+ function syncNight() {
+  if (!sharedKey || job.running) return
+  source = nightContext.source
+  night.text = nightContext.dataSet.night
+  request()
+ }
  readonly property bool useMiles:skyModel?skyModel.useMiles:Quickshell.env("OMANOVA_DISTANCE_MI")==="1"
  property string section:"sites"
  property string source:"active"
@@ -96,7 +112,8 @@ Item {
  readonly property bool old: !!dataSet && !(
   clock >= Date.parse(dataSet.generated) && clock - Date.parse(dataSet.generated) <= 7200000)
  function request() {
-  if (job.running) return
+  if (job.running || (nightContext && !sharedKey)) return
+  requestContextKey = sharedKey
   const sameNight = dataSet?.source === source && dataSet?.night === night.text
   if (!finderMode || !sameNight) {
    dataSet = null
@@ -110,7 +127,7 @@ Item {
  }
  Component.onCompleted: {
   if (finderMode) catalogueJob.running = true
-  request()
+  if (nightContext) syncNight(); else request()
  }
  Timer { interval: 30000; repeat: true; running: true; onTriggered: root.clock = Date.now() }
  FileView {
@@ -119,7 +136,7 @@ Item {
   printErrors: false
   onLoaded: {
    try {
-    if (root.finderMode && !root.finderResultReady) return
+    if (root.finderMode && (!root.finderResultReady || root.requestContextKey !== root.sharedKey)) return
     const value = JSON.parse(text())
     if (value.source !== root.source || (root.finderMode && night.text && value.night !== night.text)) return
     root.clock = Date.now()
@@ -149,6 +166,10 @@ Item {
   onStarted: { write(root.pending); root.pending = ""; stdinEnabled = false }
   stderr: StdioCollector { id: errors }
   onExited: code => {
+   if (root.nightContext && root.requestContextKey !== root.sharedKey) {
+    Qt.callLater(root.syncNight)
+    return
+   }
    if (code === 0) {
     root.finderResultReady = root.finderMode
     root.result = root.finderMode ? "" : qsTr("Updated locally.")
@@ -189,6 +210,7 @@ Item {
      }
      App.ActionButton {visible:search.text.length>0;text:"Clear search";onClicked:{search.clear();search.forceActiveFocus()}}
      App.ActionButton {
+      visible: !root.nightContext
       text: root.nightOptions ? qsTr("Hide night & location") : qsTr("Night & location")
       onClicked: root.nightOptions = !root.nightOptions
      }
@@ -231,7 +253,11 @@ Item {
      color: App.Palette.muted
     }
     Copy { visible: root.old; text: qsTr("Viewing times are stale. Recalculate before using them."); color: App.Palette.warning }
-    Copy { visible: !!root.result; text: root.result; color: App.Palette.muted }
+    Copy {
+     visible: !!root.result
+     text: root.result
+     color: App.Palette.muted
+    }
    }
    RowLayout {
     visible:root.section==="finder"&&root.shownRows.length>root.pageSize
@@ -279,7 +305,7 @@ Item {
        Layout.fillWidth: true
        spacing: 6
        App.ActionButton {
-        visible: root.canAddToNight
+        visible: root.canAddToNight && (!root.nightContext || !!root.sharedKey)
         text: qsTr("Add to My Night")
         Accessible.name: qsTr("Add %1 to My Night").arg(card.modelData.name)
         onClicked: root.addToNight(card.modelData.id)
@@ -437,7 +463,8 @@ Item {
   target: "omanova-field-"+root.section
   function summary():string {
    return JSON.stringify({section:root.section,source:root.source,rows:root.dataSet?.rows?.length,
-    matches:root.shownRows.length,catalogue:root.finderRows.length,busy:job.running,old:root.old,message:root.result})
+    matches:root.shownRows.length,catalogue:root.finderRows.length,busy:job.running,old:root.old,message:root.result,
+    night:root.dataSet?.night,zone:root.dataSet?.zone})
   }
   function sampleSearch(query:string):string {
    if(root.section!=="finder"||Quickshell.env("OMASKY_FIXTURE")!=="1")return ""

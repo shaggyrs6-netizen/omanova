@@ -32,7 +32,32 @@ def distance(lat1,lon1,lat2,lon2):
     return 6371.0088*2*math.asin(min(1,math.sqrt(max(0,c))))
 
 def point(source,fixture=False,load_terrain=True):
-    if fixture:return {'name':'Public Nashville sample','lat':36.1627,'lon':-86.7816,'elevation':0,'timezone':'America/Chicago','horizon':[],'observingHeight':1.7,'useTerrain':False},None
+    if fixture:
+        sample = {'name':'Public Nashville sample','lat':36.1627,'lon':-86.7816,'elevation':0,
+                  'timezone':'America/Chicago','horizon':[],'observingHeight':1.7,'useTerrain':False}
+        if source == 'active':
+            fixture_state = os.environ.get('OMASKY_STATE')
+            if fixture_state and Path(fixture_state).resolve().is_relative_to(ROOT / '.preview'):
+                active = read(Path(fixture_state) / 'snapshot.json', {}).get('place')
+                if active and active.get('name') == 'Sydney demo':
+                    sample.update(active, timezone='Australia/Sydney')
+            return sample, None
+        if source not in ('trip-home', 'trip-destination'):
+            raise ValueError('Choose active, Trip Home or Trip destination')
+        fixture_trip = os.environ.get('OMANOVA_TRIP_STATE')
+        if fixture_trip and Path(fixture_trip).resolve().is_relative_to(ROOT / '.preview'):
+            config = read(Path(fixture_trip) / 'trip.json', {})
+            if config:
+                p = validate_config(config)['home' if source == 'trip-home' else 'destination']
+                terrain = load_profile(p, Path(fixture_trip)) if p.get('useTerrain') and load_terrain else None
+                if p.get('useTerrain') and load_terrain and terrain is None:
+                    raise ValueError('Enabled terrain missing: estimate again in Trip Planner or switch it off')
+                return p, terrain
+        if source == 'trip-home':
+            sample['name'] = 'Home · Nashville sample'
+        else:
+            sample.update(name='London example', lat=51.5074, lon=-.1278, elevation=10, timezone='Europe/London')
+        return sample, None
     if source in ('trip-home','trip-destination'):
         config=validate_config(read(trip_state()/'trip.json',{}));p=config['home' if source=='trip-home' else 'destination']
     elif source=='active':

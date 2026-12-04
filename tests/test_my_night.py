@@ -51,6 +51,12 @@ class MyNightTests(unittest.TestCase):
             self.assertEqual(result['rows'][0]['id'],'t:M35')
             self.assertGreater(len(result['chart']['points']),200)
             self.assertEqual(len(run('add',kind='target',key='M35')['rows']),1)
+            manifest = (state/'plan.json').read_bytes()
+            shared = run('view', context={'source':'trip-destination','night':'2026-11-10'})
+            self.assertEqual((shared['plan']['night'], shared['plan']['source'], shared['zone']),
+                             ('2026-11-10', 'trip-destination', 'Europe/London'))
+            self.assertEqual(shared['rows'][0]['id'], 't:M35')
+            self.assertEqual((state/'plan.json').read_bytes(), manifest)
             saved=run('export')
             html=Path(saved['guide'])
             deck=offline.load_saved(guides,html.parent.name)
