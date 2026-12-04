@@ -17,16 +17,8 @@ Ui.BarWidget {
     readonly property string condition: viewing ? viewing.conditions.label : ""
     readonly property string glyph: condition === "Favourable" ? "●" : condition === "Mixed" ? "◐" : "◌"
     readonly property string countdown: viewing ? skyState.countdown(viewing.start.time) : ""
-    readonly property string idleStatus: !skyState.data ? qsTr("Waiting for data")
-        : skyState.snapshotStale ? qsTr("Data stale")
-        : !skyState.data.place ? qsTr("Set location")
-        : !skyState.data.settings.online && !skyState.fixture ? qsTr("Downloads paused")
-        : qsTr("No viewing window")
-    readonly property string compactStatus: !skyState.data ? qsTr("Wait")
-        : skyState.snapshotStale ? qsTr("Stale")
-        : !skyState.data.place ? qsTr("Setup")
-        : !skyState.data.settings.online && !skyState.fixture ? qsTr("Off")
-        : qsTr("Idle")
+    readonly property var nightOutlook: skyState.nightOutlook
+    readonly property string idleStatus: (skyState.fixture ? qsTr("Sample · ") : "") + nightOutlook.label
     implicitWidth: vertical ? barSize : label.implicitWidth + Style.space(14)
     implicitHeight: vertical && (root.opportunity || root.station) && !skyState.snapshotStale ? Style.space(47) : barSize
 
@@ -65,7 +57,7 @@ Ui.BarWidget {
         hasVisualContent: true
         tooltipText: root.opportunity ? "OMANOVA · " + root.opportunity.name + " · " + root.opportunity.assessment + " · " + root.opportunity.reason + " · Click for Observatory · Middle-click for compact panel" : (skyState.snapshotStale ? "OMANOVA · Data stale. Refresh or check the worker."
             : root.viewing ? ("OMANOVA · " + (root.station.source_id === 25544 ? "ISS" : "Tiangong") + " · " + (root.condition === "Favourable" ? "Favourable" : root.condition === "Mixed" ? "Mixed" : root.condition === "Poor" ? "Poor visibility" : "Weather uncertain"))
-            : "OMANOVA · " + root.idleStatus) + " · Click for Observatory · Middle-click for compact panel"
+            : "OMANOVA · " + root.idleStatus + " · " + root.nightOutlook.detail) + " · Click for Observatory · Middle-click for compact panel"
         onPressed: function(mouseButton) {
             if (mouseButton === Qt.LeftButton) root.open()
             else if (mouseButton === Qt.MiddleButton)
@@ -83,7 +75,7 @@ Ui.BarWidget {
                         + (root.poorPass ? "\nPoor" : "")
                    : root.glyph + "  " + root.station.name + " " + root.countdown
                         + (root.poorPass ? " · Poor visibility" : ""))
-                : root.vertical ? root.compactStatus : root.glyph + "  " + root.idleStatus
+                : root.vertical ? root.nightOutlook.shortLabel : root.glyph + "  " + root.idleStatus
             horizontalAlignment: Text.AlignHCenter
             color: root.bar ? root.bar.barForeground : Commons.Color.foreground
             font.family: Style.font.family

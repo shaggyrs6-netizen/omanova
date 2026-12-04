@@ -101,11 +101,21 @@ Item {
                 ColumnLayout {
                     width: parent.width
                     spacing: 9
-                    Heading { text: root.selected ? root.selected.name + " · Station pass" : "Your observing location" }
+                    App.InstrumentCard {
+                        Layout.fillWidth: true
+                        spacing: 5
+                        Heading { text: qsTr("Tonight’s outlook"); color: root.accent }
+                        Copy { text: root.sky.nightOutlook.label; font.bold: true }
+                        Copy { text: root.sky.nightOutlook.detail; color: App.Palette.muted }
+                    }
+                    Heading {
+                        text: root.selected ? root.selected.name + " · Station pass" : qsTr("Station passes")
+                    }
                     Copy {
                         text: root.window ? "Potential viewing window · " + root.sky.countdown(root.window.start.time)
                              : (root.selected ? "Geometric pass · no usable viewing window"
-                             : (root.sky.data ? root.sky.data.status : "Set a manual location in Settings"))
+                             : (root.sky.data?.place ? qsTr("No station pass to show")
+                             : qsTr("Set a manual location in Settings")))
                         color: root.accent
                         font.bold: true
                     }

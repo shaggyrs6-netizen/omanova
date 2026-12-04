@@ -25,6 +25,11 @@ function sameBuild(a,b) {
         (!a.revision || !b.revision || a.revision===b.revision);
 }
 
+function isDarkLowCloud(hour, weatherCurrent) {
+    return hour.light === "dark" && hour.moonUp === false && weatherCurrent &&
+        Number.isFinite(hour.cloud) && hour.cloud >= 0 && hour.cloud <= 30;
+}
+
 function brief(picks, strip, now, stale, weatherCurrent) {
     if (stale) return {status: "Stale data · check the worker before planning", summary: "", window: "", dew: ""};
     if (picks.length) {
@@ -42,10 +47,66 @@ function brief(picks, strip, now, stale, weatherCurrent) {
         };
     }
     const hours = strip?.hours || [];
-    const clear = hours.find(hour => Date.parse(hour.time) >= now && hour.light === "dark"
-        && hour.moonUp === false && weatherCurrent && Number.isFinite(hour.cloud) && hour.cloud <= 30);
+    const clear = hours.find(hour => Date.parse(hour.time) >= now && isDarkLowCloud(hour, weatherCurrent));
     if (clear) return {status: "A dark, low-cloud hour", summary: "Moon below the horizon · no matching target suggested",
         window: "From", start: clear.time, dew: clear.dewRisk || ""};
     return {status: "No current observing pick", summary: weatherCurrent ? "Explore all events and check their conditions."
         : "Forecast unavailable · explore all events for geometry and timing.", window: "", dew: ""};
+}
+
+function nightOutlook(snapshot, strip, now, stale) {
+    if (!snapshot)
+        return { label: "Waiting for data", shortLabel: "Wait", detail: "Start the OMANOVA worker for a local outlook." };
+    if (stale)
+        return { label: "Data stale", shortLabel: "Stale", detail: "Night outlook withheld until the worker updates." };
+    if (!snapshot.place)
+        return { label: "Set location", shortLabel: "Setup", detail: "Choose an observing location in Settings." };
+
+    const age = now - Date.parse(strip?.generated);
+    const end = Date.parse(strip?.end);
+    if (strip?.location_id !== snapshot.place.id || !Array.isArray(strip.hours) ||
+            !(age >= 0 && age < 180000) || !(end > now))
+        return { label: "Sky outlook pending", shortLabel: "Wait", detail: "Waiting for the current night at this location." };
+
+    const forecastAge = now - Date.parse(strip.weatherFetched);
+    const weatherOn = snapshot.settings?.weather === true;
+    const forecastCurrent = weatherOn && forecastAge >= 0 && forecastAge < 21600000;
+    // Retain the current hourly sample until the next hour starts.
+    const hours = strip.hours.filter(hour => {
+        const time = Date.parse(hour.time);
+        return time > now - 3600000 && time < end;
+    });
+    const dark = hours.filter(hour => hour.light === "dark");
+    const cloudKnown = hour => forecastCurrent && Number.isFinite(hour.cloud) && hour.cloud >= 0 && hour.cloud <= 100;
+    const forecastDetail = weatherOn ? "Cloud forecast missing, expired or incomplete." : "Weather downloads are off.";
+    const basis = "Hourly estimate in system time. Local obstructions can affect what you see.";
+
+    if (!dark.length) {
+        const label = hours.length ? "No dark hours left" : "Next night pending";
+        return { label, shortLabel: hours.length ? "Light" : "Wait",
+            detail: hours.length ? "No astronomical darkness in the remaining hourly samples. " + basis
+                                 : "Waiting for the next night’s outlook." };
+    }
+
+    // Share the same low-cloud and Moon threshold as the Observatory brief.
+    const lowCloud = dark.find(hour => isDarkLowCloud(hour, cloudKnown(hour)));
+    const timeLabel = hour => Date.parse(hour.time) < now ? "" : " · " + hour.label;
+    if (lowCloud)
+        return { label: "Dark & low cloud" + timeLabel(lowCloud), shortLabel: "Dark",
+            detail: "Moon below the horizon · " + Math.round(lowCloud.cloud) + "% cloud forecast. " + basis };
+
+    const moonUp = dark.every(hour => hour.moonUp === true);
+    const moonDown = dark.find(hour => hour.moonUp === false);
+    const moonDetail = moonUp ? "Moon up in the remaining dark samples. "
+        : moonDown ? "Moon below the horizon in the " + moonDown.label + " hourly sample. "
+                   : "Moon position unknown. ";
+    if (dark.every(hour => cloudKnown(hour) && hour.cloud >= 70))
+        return { label: "Cloudy dark hours", shortLabel: "Cloud",
+            detail: "At least 70% cloud forecast in all remaining dark samples. " + moonDetail + basis };
+
+    const detail = moonDetail + (dark.every(cloudKnown) ? "Check the hourly cloud forecast in Observatory. " : forecastDetail + " ") + basis;
+    if (moonUp)
+        return { label: "Moon up in dark hours", shortLabel: "Moon", detail };
+    const qualifier = dark.every(cloudKnown) ? " · Check clouds" : weatherOn ? " · Clouds unknown" : " · Weather off";
+    return { label: "Dark" + timeLabel(dark[0]) + qualifier, shortLabel: "Dark", detail };
 }

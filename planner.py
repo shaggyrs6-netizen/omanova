@@ -15,6 +15,7 @@ import sys
 from astronomy import iso, utc
 from conditions import classify, weather_hours
 from observing_preferences import preferences
+from observatory import night_context
 from worker import ROOT, DEMO_NOW, location, read, settings_at, write, forecast_key
 
 RARITY = {'station':8,'satellite':4,'moon':3,'meteor':12,'planet':2,
@@ -210,11 +211,15 @@ def refresh(state,fixture=False):
     if not station_fresh:
         for row in station_rows:row['visibility']='stale'
     rows,featured=assess(station_rows+cache['events'],snapshot,read(state/'weather.json',{}),now,cache['generated'])
+    try:
+        night = night_context.build(state, snapshot, now)
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        night = None
     latest=read(state/'snapshot.json',{})
     if (latest.get('place') or {}).get('id') != snapshot['place']['id'] or preferences(settings_at(state)) != preferences(settings):
         return
     write(state/'planner.json',{'schema_version':1,'generated':iso(now),'fixture':fixture,'location_id':snapshot['place']['id'],
-        'geometry_generated':cache['generated'],'events':rows,'featured':featured,'issues':cache['issues']})
+        'geometry_generated':cache['generated'],'night':night,'events':rows,'featured':featured,'issues':cache['issues']})
 
 
 if __name__=='__main__':

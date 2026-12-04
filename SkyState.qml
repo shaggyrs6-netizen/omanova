@@ -71,6 +71,8 @@ QtObject {
     property var planning: null
     readonly property bool plannerStale: !planning || snapshotStale || planning.location_id !== data?.place?.id ||
         (!fixture && (!Number.isFinite(Date.parse(planning.generated)) || now - Date.parse(planning.generated) > 180000 || now < Date.parse(planning.generated)))
+    readonly property var nightOutlook: Tonight.nightOutlook(data,
+        plannerStale ? null : planning.night, now, snapshotStale)
     function assessPlanned(row) {
         let result = Object.assign({}, row)
         if (plannerStale || (row.valid_until && now > Date.parse(row.valid_until))) {
