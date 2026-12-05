@@ -11,6 +11,6 @@ The live ISS countdown and station prediction refresh were verified. The sample 
 
 ## Install or upgrade
 
-Use **Settings → Updates & runtime** from a managed installation, or download **omanova-0.1.15.tar.gz** and verify it with **SHA256SUMS**. [Install and upgrade instructions](../README.md#upgrading-an-existing-installation)
+Use **Settings → Updates & runtime** from a managed installation, or download **omanova-0.1.15.tar.gz** and verify it with **SHA256SUMS**. [Install and upgrade instructions](https://github.com/shaggyrs6-netizen/omanova/blob/v0.1.15/README.md#upgrading-an-existing-installation)
 
-[Eight sample screenshots](SCREENSHOTS-0.1.15.md)
+[Eight sample screenshots](https://github.com/shaggyrs6-netizen/omanova/blob/v0.1.15/docs/SCREENSHOTS-0.1.15.md)

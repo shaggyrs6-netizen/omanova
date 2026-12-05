@@ -1,8 +1,8 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.1.15 showing whole-night Conditions](docs/screenshots/0.1.15/03-whole-night-conditions.webp)
+![OMANOVA 0.1.15 highlights: Tonight outlook, faster Sky Finder, whole-night Conditions and shared Night & location](docs/screenshots/0.1.15/omanova-0.1.15.webp)
 
-*Sample data. [Full screenshot gallery](docs/SCREENSHOTS-0.1.15.md) · [Star-chart reference data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Sample screenshot gallery](docs/SCREENSHOTS-0.1.15.md) · [Star-chart reference data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
