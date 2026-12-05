@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.15 — A useful answer every night
+
+- Show a Tonight outlook in the bar and compact panel between station countdowns. Keep ISS countdown priority and show weather and data uncertainty.
+- Put search and results first in Sky Finder. Browse the catalogue while local viewing windows calculate, then inspect the skyline or save a target to My Night.
+- Share the selected night, observing location and time zone across Tonight, Conditions, Sky Finder and My Night.
+- Show hourly light, Moon position, cloud layers, estimated seeing and transparency, and dew risk in Conditions. Leave weather unknown when the matching forecast is unavailable.
+
 ## 0.1.14 — Phone astrophotography guide
 
 - Phone photography guide with target-specific recipes and iPhone, Pixel, Galaxy and other Android camera instructions. Open it from Tonight, Events, Sky Finder, Star Chart or Offline Cards. New saved HTML guides carry the relevant recipes for offline use.

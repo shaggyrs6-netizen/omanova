@@ -1,14 +1,14 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.1.14 cover for the new phone astrophotography guide](docs/screenshots/0.1.14/omanova-0.1.14.webp)
+![OMANOVA 0.1.15 showing whole-night Conditions](docs/screenshots/0.1.15/03-whole-night-conditions.webp)
 
-*Release artwork with a sample screenshot. [Actual app screenshots](docs/SCREENSHOTS-0.1.14.md) · [Star-chart reference data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Sample data. [Full screenshot gallery](docs/SCREENSHOTS-0.1.15.md) · [Star-chart reference data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.1.14** adds a target-specific phone astrophotography guide for iPhone, Google Pixel, Samsung Galaxy and other Android cameras. New saved HTML observing cards include the relevant recipe. [Release notes](docs/RELEASE-0.1.14.md) · [Changelog](CHANGELOG.md) · [Screenshots](docs/SCREENSHOTS-0.1.14.md)
+> **Version 0.1.15** adds a Tonight outlook to the bar and compact panel, makes Sky Finder searchable while it computes viewing windows, and shares one Night & location selection across Tonight, Conditions, Sky Finder and My Night. [Release notes](docs/RELEASE-0.1.15.md) · [Changelog](CHANGELOG.md) · [Screenshots](docs/SCREENSHOTS-0.1.15.md)
 
 > The Omarchy marketplace listing is managed separately from GitHub releases. See the [upgrade instructions](#upgrading-an-existing-installation) if you installed the marketplace version.
 
@@ -194,7 +194,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.1.14 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.1.15 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```
