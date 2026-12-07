@@ -1,4 +1,5 @@
 import "../qml/Omanova" as App
+import "../qml/Omanova/Tonight.js" as Tonight
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,8 +18,8 @@ App.InstrumentCard {
     function percent(hour, key) {
         return context.weatherCurrent && Number.isFinite(hour[key]) ? Math.round(hour[key]) + "%" : "—"
     }
-    function cells(hour) {
-        const light = hour.light === "dark" ? qsTr("Dark") :
+    function cells(hour, lowCloud) {
+        const light = lowCloud ? qsTr("Dark · low cloud") : hour.light === "dark" ? qsTr("Dark") :
             hour.light === "twilight" ? qsTr("Twilight") : qsTr("Daylight")
         const seeing = hour.seeing === "Higher turbulence risk" ? qsTr("Higher risk") :
             hour.seeing === "Moderate turbulence risk" ? qsTr("Moderate risk") :
@@ -67,7 +68,10 @@ App.InstrumentCard {
             width: grid.contentWidth
             spacing: 1
             Repeater {
-                model: [{values: card.columns, header: true}].concat(card.hours.map(hour => ({values: card.cells(hour), header: false})))
+                model: [{ values: card.columns, header: true, lowCloud: false }].concat(card.hours.map(hour => {
+                    const lowCloud = Tonight.isDarkLowCloud(hour, card.context.weatherCurrent)
+                    return { values: card.cells(hour, lowCloud), header: false, lowCloud }
+                }))
                 delegate: Rectangle {
                     id: row
                     required property var modelData
@@ -75,6 +79,12 @@ App.InstrumentCard {
                     width: table.width
                     height: line.implicitHeight + 8
                     color: modelData.header ? App.Palette.button : index % 2 ? App.Palette.field : App.Palette.surface
+                    Rectangle {
+                        visible: row.modelData.lowCloud
+                        width: 3
+                        height: parent.height
+                        color: App.Palette.good
+                    }
                     Accessible.role: Accessible.StaticText
                     Accessible.name: modelData.header ? qsTr("Whole-night table headings")
                         : card.columns.map((name, i) => name + " " + modelData.values[i]).join(", ")
@@ -91,7 +101,7 @@ App.InstrumentCard {
                                 rightPadding: 4
                                 text: modelData
                                 color: row.modelData.header ? App.Palette.accent : App.Palette.ink
-                                font.bold: row.modelData.header
+                                font.bold: row.modelData.header || (row.modelData.lowCloud && index === 1)
                                 font.pixelSize: 13
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText

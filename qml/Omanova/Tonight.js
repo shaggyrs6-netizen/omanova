@@ -25,9 +25,12 @@ function sameBuild(a,b) {
         (!a.revision || !b.revision || a.revision===b.revision);
 }
 
+function hasLowCloud(hour, weatherCurrent) {
+    return weatherCurrent && Number.isFinite(hour.cloud) && hour.cloud >= 0 && hour.cloud <= 30;
+}
+
 function isDarkLowCloud(hour, weatherCurrent) {
-    return hour.light === "dark" && hour.moonUp === false && weatherCurrent &&
-        Number.isFinite(hour.cloud) && hour.cloud >= 0 && hour.cloud <= 30;
+    return hour.light === "dark" && hour.moonUp === false && hasLowCloud(hour, weatherCurrent);
 }
 
 function brief(picks, strip, now, stale, weatherCurrent) {
@@ -96,6 +99,10 @@ function nightOutlook(snapshot, strip, now, stale) {
             detail: "Moon below the horizon · " + Math.round(lowCloud.cloud) + "% cloud forecast. " + basis };
 
     const moonUp = dark.every(hour => hour.moonUp === true);
+    if (moonUp && dark.every(hour => hasLowCloud(hour, forecastCurrent)))
+        return { label: "Low cloud · Moon up", shortLabel: "Moon",
+            detail: "At most 30% cloud forecast in all remaining dark samples. Moon above the horizon. " + basis };
+
     const moonDown = dark.find(hour => hour.moonUp === false);
     const moonDetail = moonUp ? "Moon up in the remaining dark samples. "
         : moonDown ? "Moon below the horizon in the " + moonDown.label + " hourly sample. "

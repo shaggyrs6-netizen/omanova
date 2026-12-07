@@ -36,6 +36,10 @@ Item {
  property string pending:""
  property var catalogueRows: []
  property bool bestFirst: true
+ property bool includeFaint: false
+ // Curated by visual prominence. Integrated magnitude alone is a poor guide for diffuse targets.
+ readonly property var easierTargetIds: ["M31", "M42", "M45", "M13", "M4", "M7", "M8", "M22",
+    "M34", "M35", "M36", "M37", "M38", "M41", "M44", "M46", "M47", "NGC869", "NGC884"]
  property bool nightOptions: false
  property bool finderResultReady: false
  property string detailsId: ""
@@ -101,8 +105,11 @@ Item {
   if (!finderMode) return (dataSet?.rows ?? []).filter(row => !nearby || row.distanceKm <= 500)
   const rows = finderRows.filter(row => finderMatches(row, search.text))
   if (search.text.trim() || !bestFirst || !dataSet || old) return rows
-  const ranked = rows.map(row => ({row, score: ranking(row)})).filter(entry => entry.score > 0)
-  ranked.sort((a, b) => b.score - a.score || a.row.name.localeCompare(b.row.name))
+  const ranked = rows.map(row => ({row, score: ranking(row),
+    easier: row.kind === "landmark" || easierTargetIds.includes(row.id)}))
+    .filter(entry => entry.score > 0 && (includeFaint || entry.easier))
+  ranked.sort((a, b) => Number(b.easier) - Number(a.easier) ||
+    b.score - a.score || a.row.name.localeCompare(b.row.name))
   return ranked.map(entry => entry.row)
  }
  readonly property var pageRows: finderMode ? shownRows.slice(pageNumber * pageSize, (pageNumber + 1) * pageSize) : shownRows
@@ -223,6 +230,11 @@ Item {
       onClicked: { root.bestFirst = true; root.pageNumber = 0; search.clear() } }
      App.ActionButton { text: (!root.bestFirst ? "● " : "") + qsTr("All targets")
       onClicked: { root.bestFirst = false; root.pageNumber = 0; search.clear() } }
+     App.ActionButton {
+      visible: root.bestFirst && !search.text.trim()
+      text: root.includeFaint ? qsTr("Hide faint targets") : qsTr("Include faint targets")
+      onClicked: { root.includeFaint = !root.includeFaint; root.pageNumber = 0 }
+     }
     }
     Copy {visible:!root.finderMode;text:root.section==="sites"?"A curated starting list near your active or Trip Planner location. Distance is straight-line, not driving distance or permission to access the site.":"Find clusters, nebulae, galaxies and constellation landmarks. The finder uses your saved horizon to estimate viewing windows. Brightness and weather stay unconfirmed.";color:App.Palette.muted}
     Flow {visible:!root.finderMode || root.nightOptions;Layout.fillWidth:true;spacing:10
@@ -243,6 +255,7 @@ Item {
     Copy {
      visible: root.finderMode && root.finderRows.length > 0 && !root.shownRows.length
      text: search.text.trim() ? qsTr("No matches. Try Beehive, M44, NGC 7000 or IC 5070.")
+      : root.bestFirst && !root.includeFaint ? qsTr("No usable windows for easier targets. Try including faint targets or open All targets.")
       : qsTr("No usable windows for this night and equipment. All targets are still available.")
      color: App.Palette.muted
     }
@@ -436,7 +449,7 @@ Item {
     }
     Copy {
      visible: root.detailsOpen && root.finderMode
-     text: qsTr("Best tonight ranks usable windows by time above the skyline, Moon-free time and altitude. Brightness and weather remain unconfirmed.")
+     text: qsTr("Best tonight shows easier targets first, then ranks usable windows by skyline clearance time, Moon-free time and altitude. Brightness and weather remain unconfirmed.")
      color: App.Palette.muted
     }
     Copy { visible: root.detailsOpen && !!root.dataSet; text: root.dataSet?.limits || ""; color: App.Palette.muted }

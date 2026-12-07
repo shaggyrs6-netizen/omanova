@@ -37,7 +37,16 @@ test('Stale snapshot, expired or mismatched outlook, and missing setup cannot sh
     assert.equal(outlook(strip, { ...snapshot, place: null }).label, 'Set location');
 });
 test('Moon and daylight labels reflect the remaining samples', () => {
-    assert.equal(outlook({ ...strip, hours: [hour(60, 20, true)] }).label, 'Moon up in dark hours');
+    assert.equal(outlook({ ...strip, hours: [hour(60, 20, true), hour(120, 30, true)] }).label,
+        'Low cloud · Moon up');
+    for (const cloud of [31, null])
+        assert.equal(outlook({ ...strip, hours: [hour(60, 20, true), hour(120, cloud, true)] }).label,
+            'Moon up in dark hours');
+    for (const weatherFetched of [stamp(-360), stamp(1)])
+        assert.equal(outlook({ ...strip, hours: [hour(60, 20, true)], weatherFetched }).label,
+            'Moon up in dark hours');
+    assert.equal(outlook({ ...strip, hours: [hour(60, 20, true)] }, { ...snapshot, settings: { weather: false } }).label,
+        'Moon up in dark hours');
     assert.equal(outlook({ ...strip, hours: [hour(60, 20, false, 'twilight')] }).label, 'No dark hours left');
     assert.equal(outlook({ ...strip, hours: [hour(-60, 20)] }).label, 'Next night pending');
 });
