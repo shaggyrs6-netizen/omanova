@@ -38,6 +38,24 @@ Popup {
             saving = false
         }
     }
+    function acceptFile(file, folder) {
+        const path = decodeURIComponent(file.toString().replace(/^file:\/\//, ""))
+        const folderPath = decodeURIComponent(folder.toString().replace(/^file:\/\//, ""))
+        // Qt's fallback dialog prepends the current folder even to a typed
+        // absolute filename. Reopen in the intended folder so Qt can check
+        // the actual destination for overwrite before saving.
+        const joinedAbsolutePrefix = folderPath + "//"
+        if (path.startsWith(joinedAbsolutePrefix)) {
+            const intendedPath = path.slice(joinedAbsolutePrefix.length - 1)
+            const fileUrl = "file://" + intendedPath.split("/").map(encodeURIComponent).join("/")
+            Qt.callLater(() => {
+                save.selectedFile = fileUrl
+                save.open()
+            })
+            return
+        }
+        saveImage(path)
+    }
     function saveImage(path) {
         feedback = pendingImage?.saveToFile(path) ? qsTr("PNG saved locally.") : qsTr("Could not save the PNG.")
         pendingImage = null
@@ -50,7 +68,7 @@ Popup {
         options: FileDialog.DontUseNativeDialog
         defaultSuffix: "png"
         nameFilters: [qsTr("PNG image (*.png)")]
-        onAccepted: share.saveImage(decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, "")))
+        onAccepted: share.acceptFile(selectedFile, currentFolder)
         onRejected: {
             share.pendingImage = null
             share.saving = false
