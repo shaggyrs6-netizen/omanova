@@ -57,12 +57,42 @@ class MyNightTests(unittest.TestCase):
                              ('2026-11-10', 'trip-destination', 'Europe/London'))
             self.assertEqual(shared['rows'][0]['id'], 't:M35')
             self.assertEqual((state/'plan.json').read_bytes(), manifest)
+            self.assertEqual(result['exportable'],0)
+            self.assertIn('Guide skipped',result['rows'][0]['note'])
+            with self.assertRaisesRegex(ValueError,'equipment filters'):
+                run('export')
+            mixed=run('add',kind='target',key='M45')
+            self.assertEqual(mixed['exportable'],1)
+            self.assertEqual(len(mixed['rows']),2)
             saved=run('export')
             html=Path(saved['guide'])
             deck=offline.load_saved(guides,html.parent.name)
-            self.assertEqual([row['id'] for row in deck['rows']],['t:M35'])
+            self.assertEqual([row['id'] for row in deck['rows']],['t:M45'])
             self.assertTrue(deck['myNight'])
             self.assertNotIn('Public Nashville',html.read_text())
+            self.assertEqual(len(run('remove',selected='t:M45')['rows']),1)
             self.assertEqual(len(run('remove',selected='t:M35')['rows']),0)
             self.assertEqual(read(state/'plan.json',{})['picks'],[])
             self.assertTrue(html.is_file())
+
+class ForecastChoiceTests(unittest.TestCase):
+    def test_forecast_tradeoff_never_crosses_blocked_gap(self):
+        start = datetime(2026,12,12,23,50,tzinfo=UTC)
+        points = [plan.timing_sample(start+timedelta(minutes=i*5),e,90,h,-22)
+                  for i,(e,h) in enumerate([(45,0),(50,0),(52,60),(49,0),(54,0)])]
+        runs = plan.windows(points,20,-18)
+        a = start.replace(minute=0)
+        b = a+timedelta(hours=1)
+        clouds = {a:{'cloud_cover':10},b:{'cloud_cover':85}}
+        best, note = plan.choose_time(points,runs,clouds)
+        self.assertEqual(best,(points[0],points[1],points[1]))
+        self.assertIn('Clearer forecast',note)
+        for cover in (None, -1, 101, float('nan')):
+            best,note=plan.choose_time(points,runs,{a:clouds[a],b:{'cloud_cover':cover}})
+            self.assertEqual(best,runs[1])
+            self.assertIn('Geometry only',note)
+        for low in (66,80):
+            best,_=plan.choose_time(points,runs,{a:{'cloud_cover':low},b:clouds[b]})
+            self.assertEqual(best,runs[1])
+        points[-1]['el']=65
+        self.assertEqual(plan.choose_time(points,runs,clouds)[0],runs[1])

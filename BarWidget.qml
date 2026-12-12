@@ -8,13 +8,14 @@ Ui.BarWidget {
     id: root
     readonly property bool opened: popup.opened
     readonly property bool popoutSwitchClosing: popup.popoutSwitchClosing
-    readonly property var opportunity: skyState.nextOpportunity
-    readonly property var poorPass: !root.stationWanted || root.opportunity || skyState.featured ? null : skyState.nextPoorIssPass()
-    readonly property var stationCandidate: skyState.featured || poorPass?.event || null
+    readonly property var iss: skyState.nextIss
+    readonly property var opportunity: iss ? null : skyState.nextOpportunity
+    readonly property var stationCandidate: iss?.event || skyState.featured
+    readonly property string pauseDetail: skyState.data?.orbitalPause?.paused ? " · Orbital refresh paused · Resume in Settings" : ""
     readonly property bool stationWanted: !skyState.data?.settings?.observing || skyState.data.settings.observing.interests.includes("station")
-    readonly property var station: stationWanted && (skyState.bestWindow(stationCandidate)?.peak?.el || 0) >= (skyState.data?.settings?.observing?.minimum_elevation ?? 10) ? stationCandidate : null
-    readonly property var viewing: station ? (poorPass?.window || skyState.bestWindow(station)) : null
-    readonly property string condition: viewing ? viewing.conditions.label : ""
+    readonly property var station: iss ? iss.event : stationWanted && (skyState.bestWindow(stationCandidate)?.peak?.el || 0) >= (skyState.data?.settings?.observing?.minimum_elevation ?? 10) ? stationCandidate : null
+    readonly property var viewing: station ? (iss?.window || skyState.bestWindow(station)) : null
+    readonly property string condition: iss ? iss.label : viewing ? viewing.conditions.label : ""
     readonly property string glyph: condition === "Favourable" ? "●" : condition === "Mixed" ? "◐" : "◌"
     readonly property string countdown: viewing ? skyState.countdown(viewing.start.time) : ""
     readonly property var nightOutlook: skyState.nightOutlook
@@ -55,9 +56,9 @@ Ui.BarWidget {
         bar: root.bar
         labelVisible: false
         hasVisualContent: true
-        tooltipText: root.opportunity ? "OMANOVA · " + root.opportunity.name + " · " + root.opportunity.assessment + " · " + root.opportunity.reason + " · Click for Observatory · Middle-click for compact panel" : (skyState.snapshotStale ? "OMANOVA · Data stale. Refresh or check the worker."
+        tooltipText: (root.opportunity ? "OMANOVA · " + root.opportunity.name + " · " + root.opportunity.assessment + " · " + root.opportunity.reason : (skyState.snapshotStale ? "OMANOVA · Data stale. Refresh or check the worker."
             : root.viewing ? ("OMANOVA · " + (root.station.source_id === 25544 ? "ISS" : "Tiangong") + " · " + (root.condition === "Favourable" ? "Favourable" : root.condition === "Mixed" ? "Mixed" : root.condition === "Poor" ? "Poor visibility" : "Weather uncertain"))
-            : "OMANOVA · " + root.idleStatus + " · " + root.nightOutlook.detail) + " · Click for Observatory · Middle-click for compact panel"
+            : "OMANOVA · " + root.idleStatus + " · " + root.nightOutlook.detail)) + root.pauseDetail + " · Click for Observatory · Middle-click for compact panel"
         onPressed: function(mouseButton) {
             if (mouseButton === Qt.LeftButton) root.open()
             else if (mouseButton === Qt.MiddleButton)
@@ -72,9 +73,9 @@ Ui.BarWidget {
                     + (root.vertical ? "" : root.opportunity.name.slice(0, 22) + " ") + skyState.countdown(root.opportunity.start)
                 : root.viewing
                 ? (root.vertical ? (root.station.name === "ISS" ? "ISS" : "CSS") + "\n" + root.countdown
-                        + (root.poorPass ? "\nPoor" : "")
+                        + (root.condition === "Poor" ? "\nPoor" : "")
                    : root.glyph + "  " + root.station.name + " " + root.countdown
-                        + (root.poorPass ? " · Poor visibility" : ""))
+                        + (root.condition === "Poor" ? " · Poor visibility" : ""))
                 : root.vertical ? root.nightOutlook.shortLabel : root.glyph + "  " + root.idleStatus
             horizontalAlignment: Text.AlignHCenter
             color: root.bar ? root.bar.barForeground : Commons.Color.foreground

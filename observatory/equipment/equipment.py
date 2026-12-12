@@ -159,9 +159,16 @@ def rule(row,sample=False):
         return ['camera'],'dark','Wide-field camera exercise: tripod and exposure technique needed; no exposure prediction.'
     if kind=='landmark':return ['eye','binoculars','camera'],'any','Bright-star landmark overview; not a whole-constellation visibility guarantee.'
     if kind=='deep-sky':
-        if 'M57' in row['name']:return ['telescope'],'dark','Small planetary nebula; telescope scale and dark adaptation matter.'
-        if 'M13' in row['name']:return ['binoculars','telescope'],'dark','Cluster may be a faint patch; resolving stars is instrument dependent.'
-        return ['eye','binoculars','telescope','camera'],'dark','Overview only under dark skies; diffuse detail and imaging results depend on conditions and kit.'
+        # Match catalogue tokens exactly (M1 must never match M13).
+        token = re.search(r'\b(M|NGC|IC)\s*(\d+)\b', name, re.I)
+        if not token:
+            return None,'dark','No recognised catalogue number. Equipment fit is uncertain.'
+        key = token[1].upper()+token[2]
+        if key in {'M31','M42','M45','M44','M7'}:
+            return list(GEAR),'dark','Dark-sky naked-eye candidate. Binoculars help. A wide camera view may show only the brightest parts.'
+        if key in {'M4','M8','M13','M22','M24','M34','M35','M36','M37','M38','M41','M46','M47','NGC869','NGC884'}:
+            return ['binoculars','telescope','camera'],'dark','Try binoculars or a telescope. A camera may need tracking. Fine detail is uncertain.'
+        return ['telescope','camera'],'dark','Conservative starting point for other catalogue targets. Try a telescope or tracked camera. Detail depends on size, contrast and optics.'
     if kind=='moon':return list(GEAR),'any','Moon viewing fits all four choices. Telescope detail and camera results depend on the instrument.'
     if kind=='planet' and row['name'] in ('Mercury','Venus','Mars','Jupiter','Saturn'):
         return list(GEAR),'any','Bright-planet overview: an eye/camera may record a point; resolved detail requires appropriate optics.'
@@ -208,6 +215,13 @@ def assess(raw,p,now,generated,sample=False,source_error=False):
     if row is None:return None
     if sample:row['sampleRule']=raw.get('sampleRule')
     options,sky,explanation=rule(row,sample)
+    camera_only = (row['kind']=='deep-sky' and options and 'camera' in p['gear']
+                   and not set(p['gear']).intersection(set(options)-{'camera'}))
+    if camera_only and 'eye' not in options and p.get('cameraMode')=='widefield':
+        options = [g for g in options if g!='camera']
+        explanation += ' Wide-field mode is excluded for this target as a precaution.'
+    if camera_only:
+        explanation += ' Camera suitability is uncertain without verified framing, tracking and exposure.'
     notes=[explanation];restricted=(row['kind']=='eclipse' and ('solar' in row['name'].casefold() or bool(row['safety'])))
     unknown_gear=options is None or options==[]
     gear_match=bool(set(p['gear'])&set(options or []))
@@ -238,7 +252,7 @@ def assess(raw,p,now,generated,sample=False,source_error=False):
     if weather=='Poor':notes.append('Poor forecast remains a blocker; equipment does not improve the weather.')
     geometry_unknown=row['look']['az'] is None or row['look']['el'] is None or row['look']['el']<=0
     if geometry_unknown:notes.append('Above-horizon look direction unavailable; inspect the source before planning a sighting.')
-    uncertain=geometry_unknown or unknown_gear or sky_uncertain or visibility!='possible' or weather_unknown or row['kind'] in ('aurora','plume','train') or source_error
+    uncertain=bool(camera_only) or geometry_unknown or unknown_gear or sky_uncertain or visibility!='possible' or weather_unknown or row['kind'] in ('aurora','plume','train') or source_error
     if restricted:notes.append('Solar safety review required: a general gear choice does not establish safe filters for eyes or optics.')
     blocked=not p['gear'] or (not unknown_gear and not gear_match) or sky_mismatch
     badge='Safety review required' if restricted else 'Filtered by profile' if blocked else 'Uncertain match' if uncertain else 'Equipment/sky match'

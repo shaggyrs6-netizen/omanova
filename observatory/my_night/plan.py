@@ -84,7 +84,35 @@ def profile(eph, ts, site, times):
     return obs, sun
 
 
-def target_chart(key, place, terrain, start, end, now, eph, ts, site):
+def choose_time(points, runs, clouds):
+    """Only compare samples within the already qualified, unbroken runs."""
+    highest = max(runs, key=lambda run: run[1]['el'], default=None)
+    if not highest:
+        return None, ''
+    def cover(sample):
+        hour = utc(sample['time']).replace(minute=0, second=0, microsecond=0)
+        value = clouds.get(hour, {}).get('cloud_cover')
+        return value if type(value) in (float, int) and 0 <= value <= 100 else None
+    peak = highest[1]
+    base = cover(peak)
+    if base is None:
+        return highest, 'Geometry only · no cloud estimate at the highest point. '
+    alternatives = []
+    for start, _, end in runs:
+        for point in points:
+            if not start['time'] <= point['time'] <= end['time'] or point['el'] < peak['el']-10:
+                continue
+            cloud = cover(point)
+            if cloud is not None and cloud <= base-20:
+                alternatives.append((cloud, start, point, end))
+    if not alternatives:
+        return highest, 'Highest usable point · no substantially clearer nearby sample found. '
+    cloud, start, point, end = min(alternatives, key=lambda item:(item[0], -item[2]['el']))
+    return (start, point, end), (f'Clearer forecast · {cloud:.0f}% cloud instead of {base:.0f}% '
+                                 f'at the highest point ({peak["el"]:.0f}°). ')
+
+
+def target_chart(key, place, terrain, start, end, now, eph, ts, site, clouds=None):
     from skyfield.api import Star
     spec = TARGETS[key]
     times = sample_times(start, end, timedelta(minutes=5))
@@ -98,7 +126,7 @@ def target_chart(key, place, terrain, start, end, now, eph, ts, site):
     sun_limit = -18 if spec['kind']=='deep-sky' else -6
     runs = windows(points, min_el, sun_limit)
     upcoming = windows([row for row in points if utc(row['time']) >= now], min_el, sun_limit)
-    chosen = max(upcoming or runs, key=lambda run: run[1]['el'], default=None)
+    chosen, guidance = choose_time(points, upcoming or runs, (clouds or {}) if upcoming else {})
     row = None
     if chosen:
         a, b, c = chosen
@@ -107,7 +135,7 @@ def target_chart(key, place, terrain, start, end, now, eph, ts, site):
                'visibility': 'unconfirmed', 'source': spec.get('source', CAT['coordinateSource']),
                'reason': 'Calculated geometry. '+spec.get('hint', '')}
     note = f'5-minute samples · at least {min_el}° up · Sun at or below {sun_limit}° · saved horizon applied.'
-    return points, row, note, bool(upcoming)
+    return points, row, (guidance if upcoming else "")+note, bool(upcoming)
 
 
 def snapshot_context(data, now, fixture):
@@ -239,7 +267,7 @@ def build(plan, context, data, fixture, now, selected):
                                    else 'Saved satellite. Check current pass predictions before observing.')
                 continue
             if pick['kind']=='target':
-                samples,row,note,eligible=target_chart(pick['id'][2:],place,terrain,start,end,now,eph,ts,site)
+                samples,row,note,eligible=target_chart(pick['id'][2:],place,terrain,start,end,now,eph,ts,site,clouds if fetched else {})
                 if not row:
                     note = 'No window meets the height, darkness and horizon limits. '+note
                 elif not eligible:
@@ -354,18 +382,33 @@ def run(state,data,offline_state,fixture,request,now):
         if shared is not None:
             plan = {**plan, 'source': shared_source, 'night': shared_night}
         frame, eligible = build(plan,context,data,fixture,now,selected)
-        frame['exportable'] = len(eligible)
+        # Count exactly what the guide would contain, without hiding saved picks.
+        frame['exportable'] = 0
+        if eligible:
+            source = ('sample' if fixture else 'live') if plan['source']=='active' else plan['source']
+            try:
+                deck = offline.prepare(offline_state, {'source':source,'zone':frame['zone'],'night':plan['night']},
+                                       now,selected_source=(eligible,iso(now),now,[]))
+            except ValueError:
+                if action=='export':
+                    raise
+                for summary in frame['rows']:
+                    if summary.get('eligible'):
+                        summary['note'] += ' Guide unavailable · check equipment and location settings.'
+                return frame
+            skipped = {r['id']:r['unsupported'] or 'Timing expired.' for r in deck['rows']
+                       if r['unsupported'] or r['staleAtCapture']}
+            for summary in frame['rows']:
+                if summary['id'] in skipped:
+                    summary['note'] += ' Guide skipped · '+skipped[summary['id']]
+            deck['rows'] = [r for r in deck['rows'] if r['id'] not in skipped]
+            frame['exportable'] = deck['available'] = len(deck['rows'])
         if action=='export':
             if not eligible:
                 raise ValueError('No picks have a current, exportable window for this night.')
-            source = ('sample' if fixture else 'live') if plan['source']=='active' else plan['source']
-            deck = offline.prepare(offline_state, {'source':source,'zone':frame['zone'],'night':plan['night']},
-                                   now,selected_source=(eligible,iso(now),now,[]))
-            deck.update(myNight=True,displayMode=request.get('display') if request.get('display') in ('red','dim') else 'normal')
-            deck['rows'] = [r for r in deck['rows'] if not r['unsupported'] and not r['staleAtCapture']]
-            deck['available']=len(deck['rows'])
             if not deck['rows']:
                 raise ValueError('No picks meet your saved equipment filters or guide freshness rules.')
+            deck.update(myNight=True,displayMode=request.get('display') if request.get('display') in ('red','dim') else 'normal')
             with lock(offline_state):
                 guide,_=offline.persist(offline_state,deck,now)
             frame['guide']=str(offline_state/'guides'/guide/'guide.html')

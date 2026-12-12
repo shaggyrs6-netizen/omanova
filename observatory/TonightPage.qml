@@ -27,8 +27,7 @@ ColumnLayout {
         row => !sky.applyEquipmentProfile || sky.equipmentMatches(row), end) : []
     readonly property var brief: !strip ? {status: night.error || qsTr("Loading the selected night…")} :
         Tonight.brief(picks, strip, sky.now, activeNight && sky.snapshotStale, weatherCurrent)
-    readonly property string briefTime: brief.start ? brief.window + " " + clock(brief.start)
-        + (brief.end ? "–" + clock(brief.end) : "") + " · " + strip.zone : ""
+    readonly property string briefTime: Tonight.briefTiming(brief, strip, sky.now)
     readonly property string briefDirection: brief.direction && Number.isFinite(brief.elevation)
         ? qsTr("Look %1 · %2° up").arg(brief.direction).arg(Math.round(brief.elevation)) : ""
     function clock(t) { return night.clock(t) }

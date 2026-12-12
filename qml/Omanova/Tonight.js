@@ -117,3 +117,47 @@ function nightOutlook(snapshot, strip, now, stale) {
     const qualifier = dark.every(cloudKnown) ? " · Check clouds" : weatherOn ? " · Clouds unknown" : " · Weather off";
     return { label: "Dark" + timeLabel(dark[0]) + qualifier, shortLabel: "Dark", detail };
 }
+
+// A countdown describes pass geometry. It never promotes a pass to a recommendation.
+function nextIss(events, now, stale, observing, idle = false) {
+    if (stale || !Number.isFinite(now) || (observing && !observing.interests?.includes("station"))) return null;
+    let result = null;
+    for (const event of events) {
+        if (event.source_id !== 25544 || event.confidence === "Stale orbit") continue;
+        for (const window of event.windows || []) {
+            const start = Date.parse(window.start?.time), end = Date.parse(window.end?.time);
+            if (!(start < end && end > now && (idle || start <= now + 86400000)) ||
+                !(window.peak?.el >= (observing?.minimum_elevation ?? 10)) ||
+                (result && start >= result.start)) continue;
+            const age = now - Date.parse(window.conditions?.fetched);
+            const label = age >= 0 && age < 21600000 ? window.conditions.label : "Uncertain";
+            result = {event, window, start, label};
+        }
+    }
+    return result;
+}
+
+function briefTiming(brief, strip, now) {
+    if (!brief.start || !strip) return "";
+    function local(value) {
+        const time = Date.parse(value);
+        const hour = strip.hours.find(h => Date.parse(h.time) <= time && time < Date.parse(h.time)+3600000);
+        if (!hour || !Number.isFinite(hour.utcOffsetMinutes)) return null;
+        const iso = new Date(time+hour.utcOffsetMinutes*60000).toISOString();
+        return {day:iso.slice(0,10), clock:iso.slice(11,16), zone:hour.zoneAbbr || strip.zone};
+    }
+    const start = local(brief.start), end = local(brief.end);
+    const current = local(new Date(now).toISOString());
+    if (start && end && start.day === end.day && start.zone === end.zone && Date.parse(brief.start)>now) {
+        const date = current?.day === start.day ? "" : start.day+" ";
+        const range = start.clock === end.clock ? start.clock : start.clock+"–"+end.clock;
+        return brief.window+" "+date+range+" "+end.zone;
+    }
+    function stamp(value, reference) {
+        const point = local(value);
+        if (!point) return new Date(value).toISOString().slice(0,16).replace("T"," ")+" UTC";
+        return (reference?.day === point.day ? "" : point.day+" ")+point.clock+" "+point.zone;
+    }
+    if (brief.end && Date.parse(brief.start)<=now) return "Ongoing until "+stamp(brief.end,current);
+    return brief.window+" "+stamp(brief.start,current)+(brief.end ? " – "+stamp(brief.end,start) : "");
+}
