@@ -20,3 +20,8 @@ for(const mode of ['dim','red']){
  for(const bg of ['background','surface','field','button','hover'])assert.ok(c.contrast(p.border,p[bg])>=2.99,`${mode} border ${bg}`);
 }
 assert.equal(c.observing('normal'),null);
+const red=c.observing('red');
+for(const role of Object.keys(red)){
+ const [r,g,b]=c.rgb(red[role]);
+ assert.ok(r>g && r>b && g<0.6 && b<0.6,role);
+}

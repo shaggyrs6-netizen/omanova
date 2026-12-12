@@ -18,7 +18,7 @@ Item {
  onSharedKeyChanged: {
   if (!nightContext) return
   dataSet = null
-  finderResultReady = false
+  cachedResult = false
   result = sharedKey ? "" : qsTr("Waiting for the selected night…")
   Qt.callLater(syncNight)
  }
@@ -41,7 +41,7 @@ Item {
  readonly property var easierTargetIds: ["M31", "M42", "M45", "M13", "M4", "M7", "M8", "M22",
     "M34", "M35", "M36", "M37", "M38", "M41", "M44", "M46", "M47", "NGC869", "NGC884"]
  property bool nightOptions: false
- property bool finderResultReady: false
+ property bool cachedResult: false
  property string detailsId: ""
  property string skylineId: ""
  readonly property bool finderMode: section === "finder"
@@ -117,7 +117,19 @@ Item {
  readonly property string fieldState:Quickshell.env("OMANOVA_FIELD_STATE")
  readonly property string runtime:Quickshell.env("OMANOVA_FIELD_RUNTIME")
  readonly property bool old: !!dataSet && !(
-  clock >= Date.parse(dataSet.generated) && clock - Date.parse(dataSet.generated) <= 7200000)
+  clock >= Date.parse(dataSet.generated) && clock - Date.parse(dataSet.generated) < 7200000)
+ function focusSearch() {
+  scroll.contentItem.contentY = 0
+  search.forceActiveFocus(Qt.ShortcutFocusReason)
+  search.selectAll()
+ }
+ function acceptResult(value) {
+  if (value.source !== source || (finderMode && night.text && value.night !== night.text)) return
+  clock = Date.now()
+  dataSet = value
+  if (value.night) night.text = value.night
+  if (pageNumber * pageSize >= shownRows.length) pageNumber = 0
+ }
  function request() {
   if (job.running || (nightContext && !sharedKey)) return
   requestContextKey = sharedKey
@@ -127,7 +139,9 @@ Item {
    pageNumber = 0
    detailsId = skylineId = framingId = ""
   }
-  pending = JSON.stringify({source, night: night.text}) + "\n"
+  cachedResult = false
+  if (finderMode) dataSet = null
+  pending = JSON.stringify({source, night: night.text, stream: finderMode}) + "\n"
   result = qsTr("Calculating local viewing windows…")
   job.stdinEnabled = true
   job.running = true
@@ -139,18 +153,12 @@ Item {
  Timer { interval: 30000; repeat: true; running: true; onTriggered: root.clock = Date.now() }
  FileView {
   id: file
-  path: root.fieldState + "/" + root.section + ".json"
+  path: root.finderMode ? "" : root.fieldState + "/sites.json"
   printErrors: false
   onLoaded: {
-   try {
-    if (root.finderMode && (!root.finderResultReady || root.requestContextKey !== root.sharedKey)) return
-    const value = JSON.parse(text())
-    if (value.source !== root.source || (root.finderMode && night.text && value.night !== night.text)) return
-    root.clock = Date.now()
-    root.dataSet = value
-    if (value.night) night.text = value.night
-    if (root.pageNumber * root.pageSize >= root.shownRows.length) root.pageNumber = 0
-   } catch (error) { root.result = qsTr("Could not read field results.") }
+   if (root.finderMode) return
+   try { root.acceptResult(JSON.parse(text())) }
+   catch (error) { root.result = qsTr("Could not read site results.") }
   }
  }
  Process {
@@ -172,16 +180,29 @@ Item {
   stdinEnabled: true
   onStarted: { write(root.pending); root.pending = ""; stdinEnabled = false }
   stderr: StdioCollector { id: errors }
+  stdout: SplitParser {
+   onRead: line => {
+    if (!root.finderMode || root.requestContextKey !== root.sharedKey) return
+    try {
+     const response = JSON.parse(line)
+     root.acceptResult(response.data)
+     root.cachedResult = response.cached
+     root.result = response.cached ? qsTr("Saved windows · refreshing locally…") : ""
+    } catch (error) { root.result = qsTr("Could not read viewing windows.") }
+   }
+  }
   onExited: code => {
    if (root.nightContext && root.requestContextKey !== root.sharedKey) {
     Qt.callLater(root.syncNight)
     return
    }
    if (code === 0) {
-    root.finderResultReady = root.finderMode
-    root.result = root.finderMode ? "" : qsTr("Updated locally.")
-    file.reload()
+    if (!root.finderMode) {
+     root.result = qsTr("Updated locally.")
+     file.reload()
+    }
    } else {
+    if (root.finderMode) { root.dataSet = null; root.cachedResult = false }
     root.result = errors.text.trim() || qsTr("Local viewing windows unavailable.")
    }
   }
@@ -199,7 +220,7 @@ Item {
  component Copy:Text {Layout.fillWidth:true;wrapMode:Text.Wrap;textFormat:Text.PlainText;color:App.Palette.ink;font.pixelSize:14}
  component Action:Button {id:b;implicitHeight:40;leftPadding:12;rightPadding:12;enabled:!job.running
   contentItem:Text {text:b.text;textFormat:Text.PlainText;color:b.enabled?App.Palette.ink:App.Palette.muted;font.pixelSize:14;verticalAlignment:Text.AlignVCenter}
-  background:Rectangle {radius:6;color:b.hovered?App.Palette.hover:App.Palette.button;border.color:b.activeFocus?App.Palette.accent:App.Palette.border}
+  background:Rectangle {radius:6;color:b.hovered?App.Palette.hover:App.Palette.button;border.width:b.visualFocus?3:1;border.color:b.activeFocus?App.Palette.accent:App.Palette.border}
  }
  ScrollView {id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth
   ColumnLayout {width:scroll.availableWidth;spacing:14
@@ -208,12 +229,13 @@ Item {
     Flow {visible:root.section==="finder";Layout.fillWidth:true;spacing:10
      TextField {
       id: search
+      selectionColor: App.Palette.accent; selectedTextColor: App.Palette.background
       onTextChanged: { root.pageNumber = 0; root.detailsId = root.skylineId = root.framingId = "" }
       width:Math.min(390,Math.max(100,parent.width));implicitHeight:40;maximumLength:80
       placeholderText:"Search name, M / NGC / IC number, or constellation"
-      Accessible.name:"Search Sky Finder targets"
+      Accessible.name:"Search Sky Finder targets"; Accessible.description:"Ctrl+F focuses search"
       color:App.Palette.ink;placeholderTextColor:App.Palette.muted;selectByMouse:true
-      background:Rectangle {radius:6;color:App.Palette.field;border.color:search.activeFocus?App.Palette.accent:App.Palette.border}
+      background:Rectangle {radius:6;color:App.Palette.field;border.width:search.activeFocus?3:1;border.color:search.activeFocus?App.Palette.accent:App.Palette.border}
      }
      App.ActionButton {visible:search.text.length>0;text:"Clear search";onClicked:{search.clear();search.forceActiveFocus()}}
      App.ActionButton {
@@ -269,15 +291,16 @@ Item {
     Copy {
      visible: !!root.result
      text: root.result
+    Accessible.name: text
      color: App.Palette.muted
     }
    }
    RowLayout {
     visible:root.section==="finder"&&root.shownRows.length>root.pageSize
     Layout.leftMargin:18
-    Action {text:"Previous targets";enabled:!job.running&&root.pageNumber>0;onClicked:{root.framingId="";root.pageNumber--}}
+    Action {text:"Previous targets";enabled:root.pageNumber>0;onClicked:{root.framingId="";root.pageNumber--}}
     Copy {text:(root.pageNumber+1)+" / "+Math.ceil(root.shownRows.length/root.pageSize);Layout.fillWidth:false}
-    Action {text:"Next targets";enabled:!job.running&&(root.pageNumber+1)*root.pageSize<root.shownRows.length;onClicked:{root.framingId="";root.pageNumber++}}
+    Action {text:"Next targets";enabled:(root.pageNumber+1)*root.pageSize<root.shownRows.length;onClicked:{root.framingId="";root.pageNumber++}}
    }
    GridLayout {
     Layout.fillWidth:true;Layout.leftMargin:18;Layout.rightMargin:18
@@ -311,6 +334,12 @@ Item {
         ? qsTr("%1 · %2° up around %3 · geometry only").arg(card.firstWindow.event.look.direction)
           .arg(card.firstWindow.event.look.el).arg(card.firstWindow.lookWhen)
         : ""
+      }
+      Copy {
+       visible: root.finderMode && !!card.firstWindow?.profileExcluded && !root.old
+       text: qsTr("Inspect only · outside your equipment or sky preferences")
+       color: App.Palette.warning
+       font.bold: true
       }
       Copy {visible:root.section==="sites" || root.detailsId===card.modelData.id;text:card.modelData.hint||"";color:App.Palette.muted}
       Flow {
@@ -476,7 +505,7 @@ Item {
   target: "omanova-field-"+root.section
   function summary():string {
    return JSON.stringify({section:root.section,source:root.source,rows:root.dataSet?.rows?.length,
-    matches:root.shownRows.length,catalogue:root.finderRows.length,busy:job.running,old:root.old,message:root.result,
+    cached:root.cachedResult,searchFocused:search.activeFocus,matches:root.shownRows.length,catalogue:root.finderRows.length,busy:job.running,old:root.old,message:root.result,
     night:root.dataSet?.night,zone:root.dataSet?.zone})
   }
   function sampleSearch(query:string):string {

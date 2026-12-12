@@ -13,10 +13,10 @@ from pathlib import Path
 import urllib.parse
 import urllib.request
 
-TARGETS = (("161P/Hartley-IRAS", "90001108;", 393),
-           ("10P/Tempel", "90000214;", 53),
-           ("C/2026 A2 (Bok)", "90004959;", 2723),
-           ("220P/McNaught", "90001188;", 130))
+TARGETS = (("161P/Hartley-IRAS", "DES=161P;CAP;NOFRAG;", 393),
+           ("10P/Tempel", "DES=10P;CAP;NOFRAG;", 53),
+           ("C/2026 A2 (Bok)", "DES=C/2026 A2;CAP;NOFRAG;", 2723),
+           ("220P/McNaught", "DES=220P;CAP;NOFRAG;", 130))
 
 
 def fetch(url, params):
@@ -74,6 +74,19 @@ def magnitude(payload, now):
             'magnitudeCaution': 'Dated estimate, not a guaranteed current brightness.'}
 
 
+def verify_identity(name, ephemeris, observations):
+    # Horizons record numbers can shift. Never trust array length alone.
+    names = [line.split(':', 1)[1].split('{')[0].strip()
+             for line in ephemeris.get('result', '').splitlines()
+             if line.strip().startswith('Target body name:')]
+    expected = {'10P/Tempel': '10P/Tempel 2', 'C/2026 A2 (Bok)': 'Bok (C/2026 A2)'}.get(name, name)
+    if names != [expected]:
+        raise ValueError(f'Horizons identity mismatch for {name}: {names}')
+    rows = observations.get('objects', observations.get('object', []))
+    if not rows or any(row.get('comet', {}).get('fullname') != name for row in rows):
+        raise ValueError(f'COBS identity mismatch for {name}')
+
+
 def build(start, end, now):
     result={'from':start.isoformat().replace('+00:00','Z'),
             'until':end.isoformat().replace('+00:00','Z'), 'stepSeconds':7200,
@@ -85,10 +98,12 @@ def build(start, end, now):
            'EPHEM_TYPE':"'OBSERVER'",'CENTER':"'500@399'",'START_TIME':repr(start.strftime('%Y-%m-%d')),
            'STOP_TIME':repr(end.strftime('%Y-%m-%d')),'STEP_SIZE':"'2 h'",'QUANTITIES':"'1,2'",
            'ANG_FORMAT':"'DEG'",'CSV_FORMAT':"'YES'"}
-        positions=track(fetch('https://ssd.jpl.nasa.gov/api/horizons.api',p),start,end)
+        ephemeris=fetch('https://ssd.jpl.nasa.gov/api/horizons.api',p)
+        positions=track(ephemeris,start,end)
         observations=fetch('https://cobs.si/api/obs_list.api',{'format':'json','id':cobs,
             'from_date':(now-timedelta(days=21)).strftime('%Y-%m-%d'),
             'exclude_faint':'true','exclude_not_accurate':'true','exclude_issue':'true'})
+        verify_identity(name, ephemeris, observations)
         result['targets'].append({'name':name,'cobs':cobs,'horizons':command,
             **magnitude(observations,now),'positions':positions})
     return result

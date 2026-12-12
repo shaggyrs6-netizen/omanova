@@ -68,6 +68,27 @@ ShellRoot {
         minimumSize: Qt.size(360, 400)
         onVisibleChanged: if (!visible) Qt.quit()
         Shortcut {
+            sequence: "Ctrl+F"
+            enabled: ui.extendedPages && !shell.compactOpen
+            onActivated: {
+                ui.navigate("sky-finder")
+                Qt.callLater(() => { if (finderLoader.visible) finderLoader.item?.focusSearch() })
+            }
+        }
+        Instantiator {
+            model: Navigation.groups
+            delegate: Shortcut {
+                required property int index
+                required property var modelData
+                sequence: "Ctrl+" + (index+1)
+                enabled: !shell.compactOpen
+                onActivated: {
+                    const pages = Navigation.sectionPages(modelData.id, ui.extendedPages)
+                    if (pages.length) ui.navigate(pages[0].id)
+                }
+            }
+        }
+        Shortcut {
             sequence: "Ctrl+D"
             onActivated: if(!App.Palette.save.running) {
                 const modes = ["normal", "dim", "red"]
@@ -343,7 +364,7 @@ ShellRoot {
                             background: Rectangle {
                                 radius: 6
                                 color: ui.sectionId === modelData.id ? App.Palette.button : "transparent"
-                                border.color: parent.visualFocus ? ui.accent : ui.sectionId === modelData.id ? ui.line : "transparent"
+                                border.width: parent.visualFocus ? 3 : 1; border.color: parent.visualFocus ? ui.accent : ui.sectionId === modelData.id ? ui.line : "transparent"
                                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: ui.sectionId === modelData.id ? ui.accent : "transparent" }
                             }
                         }
@@ -364,7 +385,7 @@ ShellRoot {
                                 text: (ui.pageId === modelData.id ? "• " : "") + modelData.label
                                 Accessible.description: ui.pageId === modelData.id ? "Current page" : "Open page"
                                 onClicked: ui.navigate(modelData.id)
-                                background: Rectangle { radius: 6; color: ui.pageId === parent.modelData.id ? App.Palette.button : "transparent"; border.color: parent.visualFocus ? ui.accent : ui.pageId === parent.modelData.id ? ui.line : "transparent" }
+                                background: Rectangle { radius: 6; color: ui.pageId === parent.modelData.id ? App.Palette.button : "transparent"; border.width: parent.visualFocus ? 3 : 1; border.color: parent.visualFocus ? ui.accent : ui.pageId === parent.modelData.id ? ui.line : "transparent" }
                             }
                         }
                     }
@@ -383,7 +404,7 @@ ShellRoot {
                         palette.text: App.Palette.ink; palette.buttonText: App.Palette.ink
                         palette.window: App.Palette.surface; palette.windowText: App.Palette.ink
                         palette.highlight: App.Palette.hover; palette.highlightedText: App.Palette.ink
-                        background: Rectangle {radius:6;color:App.Palette.button;border.color:pageChoice.activeFocus?ui.accent:App.Palette.border}
+                        background: Rectangle {radius:6;color:App.Palette.button;border.width:pageChoice.activeFocus?3:1;border.color:pageChoice.activeFocus?ui.accent:App.Palette.border}
                     }
                     App.ActionButton {
                         id: displayChoice
@@ -493,7 +514,7 @@ ShellRoot {
                     sourceComponent:Component {MyNightPages.MyNightPage {sky:ui.skyModel;nightContext:nightModel;onOpenEquipment:ui.navigate("equipment");onRecordObservation:selected=>ui.startObservation(selected)}}
                 }
                 Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sites";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"sites";skyModel:sky}}}
-                Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sky-finder";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"finder";skyModel:sky;nightContext:nightModel;canAddToNight:ui.extendedPages;onOpenEquipment:ui.navigate("equipment");onAddToNight:key=>ui.addToNight("target",key)}}}
+                Loader {id:finderLoader;Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sky-finder";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"finder";skyModel:sky;nightContext:nightModel;canAddToNight:ui.extendedPages;onOpenEquipment:ui.navigate("equipment");onAddToNight:key=>ui.addToNight("target",key)}}}
                 Loader {
                     id: finalSkyLoader
                     Layout.fillWidth:true;Layout.fillHeight:true

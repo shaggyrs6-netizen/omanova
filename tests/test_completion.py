@@ -101,3 +101,29 @@ class CompletionTests(unittest.TestCase):
    raw=fixtures(NOW)[0];write(self.state/'planner.json',{'generated':iso(NOW),'events':[raw]})
    d=cal.catalogue(self.state,'live',NOW,self.state/'planner.json');self.assertTrue(d['rows'][0]['blocked'])
    p['filter']=False;d=cal.catalogue(self.state,'live',NOW,self.state/'planner.json');self.assertFalse(d['rows'][0]['blocked'])
+
+class FinderCacheTests(unittest.TestCase):
+ def test_observing_input_identity(self):
+  from observatory.field.field import finder_key, finder_inputs
+  inputs=finder_inputs('active',True)
+  def key(source='active',night='2026-11-14',fixture=True,values=inputs):
+   return finder_key(source,night,fixture,values)
+  original=key()
+  for edited in (key(source='trip-home'),key(night='2026-11-15'),key(fixture=False)):
+   self.assertNotEqual(original,edited)
+  place,_,kit=inputs
+  for change in ({'lat':0.1},{'timezone':'Europe/London'},{'observingHeight':5},
+                 {'horizon':[{'height':23}]},{'lon':-88}):
+   self.assertNotEqual(original,key(values=({**place,**change},None,kit)))
+  self.assertNotEqual(original,key(values=(place,{'samples':[20]},kit)))
+  self.assertNotEqual(original,key(values=(place,None,profile({'gear':['camera']}))))
+ def test_age_and_corruption(self):
+  from observatory.field.field import reusable,catalogue
+  data=dict(finderKey='ok',generated=iso(NOW),darkness={},skyline={},
+            rows=[dict(id=r['id'],windows=[]) for r in catalogue()])
+  self.assertTrue(reusable(data,'ok',NOW+timedelta(minutes=119)))
+  self.assertFalse(reusable(data,'other',NOW))
+  for extra in (-1,7200,7201):
+   self.assertFalse(reusable(data,'ok',NOW+timedelta(seconds=extra)))
+  for bad in (None,{},dict(data,rows=[]),dict(data,rows=[None]),dict(data,generated='?')):
+   self.assertFalse(reusable(bad,'ok',NOW))

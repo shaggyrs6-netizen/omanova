@@ -41,6 +41,6 @@ function palette(text) {
 
 function observing(mode) {
  if(mode==='dim')return palette('background="#03080b"\nforeground="#a8c0c3"\naccent="#98bbbd"\nmuted="#94afb1"')
- if(mode==='red')return {background:'#0c0202',surface:'#180605',field:'#120403',button:'#240807',hover:'#300b09',ink:'#ffaaa0',muted:'#f28f86',accent:'#ffc0b8',violet:'#ffaaa0',border:'#ce6c64',good:'#ffc0b8',warning:'#ffaaa0',bad:'#ffd0c8',terrain:'#ffaaa0'}
+ if(mode==='red')return {background:'#050000',surface:'#100000',field:'#0a0000',button:'#1a0101',hover:'#240202',ink:'#ff6959',muted:'#ef5047',accent:'#ff8875',violet:'#ff6655',border:'#d33a32',good:'#ff7765',warning:'#ff9182',bad:'#ff614e',terrain:'#fa5c4c'}
  return null
 }

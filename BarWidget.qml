@@ -54,6 +54,10 @@ Ui.BarWidget {
         id: button
         anchors.fill: parent
         bar: root.bar
+        Accessible.role: Accessible.Button
+        Accessible.name: label.text
+        Accessible.description: tooltipText
+        Accessible.onPressAction: root.open()
         labelVisible: false
         hasVisualContent: true
         tooltipText: (root.opportunity ? "OMANOVA · " + root.opportunity.name + " · " + root.opportunity.assessment + " · " + root.opportunity.reason : (skyState.snapshotStale ? "OMANOVA · Data stale. Refresh or check the worker."

@@ -99,17 +99,43 @@ def catalogue():
     ]
 
 
-def finder(request,fixture=False,now=None):
+def finder_inputs(source, fixture):
+    from observatory.equipment.equipment import profile
+    place, terrain = point(source, fixture)
+    return place, terrain, profile({}) if fixture else equipment_profile()
+
+
+def finder_key(source, night, fixture, inputs):
+    # No raw coordinates or profile details in the stored key. Bump the format
+    # when scoring, thresholds or projection conventions change.
+    payload = [1, source, night, fixture, inputs, CAT]
+    return hashlib.sha256(json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
+
+
+def reusable(value, key, now):
+    if not isinstance(value,dict) or value.get('finderKey') != key:
+        return False
+    try:
+        rows = value['rows']
+        return (timedelta(0) <= now-utc(value['generated']) < timedelta(hours=2)
+                and isinstance(value['darkness'],dict) and isinstance(value['skyline'],dict)
+                and [row['id'] for row in rows] == [row['id'] for row in catalogue()]
+                and all(isinstance(row['windows'],list) for row in rows))
+    except (KeyError,ValueError,TypeError,AttributeError,OverflowError):
+        return False
+
+
+def finder(request,fixture=False,now=None,*,inputs=None):
     from skyfield.api import load,load_file,wgs84,Star
     from skyfield import almanac
     import numpy as np
-    now=now or datetime.now(UTC);source=request.get('source','active');p,terrain=point(source,fixture)
+    now=now or datetime.now(UTC);source=request.get('source','active')
+    p,terrain,selected=inputs or finder_inputs(source,fixture)
     tz=p['timezone'];local=now.astimezone(ZoneInfo(tz))
     requested_night = request.get('night')
     day = date.fromisoformat(requested_night) if requested_night else local.date()
     if not 2000<=day.year<=2050:raise ValueError('Choose a night from 2000 to 2050')
     ts=load.timescale(builtin=True);rows=[]
-    selected=equipment_profile() if not fixture else __import__('observatory.equipment.equipment',fromlist=['profile']).profile({})
     with closing(load_file(str(ROOT/'assets/de440s.bsp'))) as eph:
         observer=eph['earth']+wgs84.latlon(p['lat'],p['lon'],elevation_m=p['elevation']+p.get('observingHeight',1.7))
         def sun(t):return observer.at(t).observe(eph['sun']).apparent().altaz()[0].degrees
@@ -170,7 +196,8 @@ def finder(request,fixture=False,now=None):
                 windows.append({'moonFreeSeconds': round(moon_free_seconds), 'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
                     'moonAltitude':round(moonalt),'moonPercent':round(100*float(almanac.fraction_illuminated(eph,'moon',ts.from_datetime(when))))})
             rows.append({**target,'windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
-    return {'source':source,'fixture':fixture,'night':day.isoformat(),'zone':tz,'generated':iso(now),'rows':rows,'darkness':darkness,
+    return {'finderKey':finder_key(source,day.isoformat(),fixture,(p,terrain,selected)),
+            'source':source,'fixture':fixture,'night':day.isoformat(),'zone':tz,'generated':iso(now),'rows':rows,'darkness':darkness,
             'nightEnd':iso(end),
             'skyline':{'sectors':p['horizon'],'terrain':terrain['samples'] if terrain else []},
             'horizon':'Saved manual sectors and enabled terrain applied; no new terrain downloads.','limits':'Rounded J2000/ICRS centres from the original finder and OpenNGC. Minimum 20° elevation; twilight for bright landmarks, astronomical darkness for deep-sky targets. No GO, weather guarantee, refraction or telescope alignment solution.'}
@@ -186,8 +213,26 @@ def main():
     if len(raw)>8192 or not raw.endswith(b'\n'):raise ValueError('Expected a bounded request')
     request=json.loads(raw)
     if not isinstance(request,dict):raise ValueError('Invalid field request')
-    with lock(state):write(state/(args.action+'.json'),sites(request.get('source','active'),args.fixture) if args.action=='sites' else finder(request,args.fixture))
-    print('Field view updated')
+    source = request.get('source', 'active')
+    if args.action == 'sites':
+        with lock(state):
+            write(state/'sites.json',sites(source,args.fixture))
+        return
+    path = state/'finder.json'
+    inputs = finder_inputs(source,args.fixture)
+    stream = request.get('stream') is True
+    if stream and request.get('night'):
+        cached = read(path,None)
+        key = finder_key(source,request['night'],args.fixture,inputs)
+        if reusable(cached,key,datetime.now(UTC)):
+            print(json.dumps({'cached':True,'data':cached}),flush=True)
+    result = finder(request,args.fixture,inputs=inputs)
+    with lock(state):
+        if finder_inputs(source,args.fixture) != inputs:
+            raise ValueError('Observing inputs changed during refresh')
+        write(path,result)
+    if stream:
+        print(json.dumps({'cached':False,'data':result}),flush=True)
 if __name__=='__main__':
     try:main()
     except (ValueError,OSError,KeyError,TypeError,OverflowError):raise SystemExit('Field view unavailable. Check location, night and saved terrain in Trip Planner. Existing data were retained.')

@@ -44,9 +44,15 @@ component optional. [Setup details and limits](docs/RELEASE-0.1.7.md).
 ## Navigation, Overview and runtime status (0.1.4)
 
 The integrated Observatory groups
-all 28 views into Tonight, Sky, Satellites & launches, Plan, Log and Settings.
+all 29 views into Tonight, Sky, Satellites & launches, Plan, Log and Settings.
 Page keys are stable; existing event and IPC numeric references remain adapters.
 A narrow window uses a page selector rather than squeezing every tab into view.
+
+**Ctrl+F** opens Sky Finder and selects the search text. **Ctrl+1** through
+**Ctrl+6** open the first page in each section, left to right. Tab moves focus
+between controls. Sky Finder can show saved windows during recalculation when
+the night, site, horizon, terrain, equipment profile and catalogue match.
+It discards results that are two hours old or future-dated.
 
 Overview now shows the selected observing night: cached Sun/Moon geometry,
 sunset/sunrise, hourly cloud coverage where a matching fresh forecast exists,
@@ -339,7 +345,7 @@ changes. Paused feeds may show cached data. External links open on demand. See
 
 ### Maintenance
 
-The dated comet catalogue expires on 11 January 2027 at 00:00 UTC. Dark-sky
+The dated comet catalogue expires on 26 January 2027 at 00:00 UTC. Dark-sky
 access and travel estimates need occasional review. Launch schedules may use
 cached data if a refresh fails. Weather and astronomy are estimates and
 local terrain or obstructions can change what you see.
@@ -647,8 +653,8 @@ Run `./preview-comets --live` for the saved observing point or
 `./preview-comets --fixture` for the frozen Nashville example. This
 standalone preview contains four selected targets. Its
 [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) geocentric position snapshot
-covers 27 November 2026 at 00:00 UTC through 11 January 2027 at 00:00 UTC.
-Positions and qualified dated brightness reports were refreshed on 27 November 2026.
+covers 12 December 2026 at 00:00 UTC through 26 January 2027 at 00:00 UTC.
+Positions and qualified dated brightness reports were refreshed on 12 December 2026.
 Fixture mode retains its separately frozen November catalogue.
 It uses two-hour observer tables (quantities 1 and 2) and interpolates
 coordinates locally. Observing windows require astronomical darkness and

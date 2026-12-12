@@ -29,11 +29,11 @@ Server errors require at least 15 minutes, and the app honours a longer
 Retry-After. Cached elements retain their normal freshness limits.
 [CelesTrak usage policy](https://celestrak.org/usage-policy.php)
 
-The 27 November comet refresh used Horizons geocentric observer
-tables (quantities 1 and 2), through 11 January 2027 at 00:00 UTC, and qualified COBS
+The 12 December comet refresh used Horizons geocentric observer
+tables (quantities 1 and 2), through 26 January 2027 at 00:00 UTC, and qualified COBS
 API observations. Brightness estimates are adapted from the [COBS Comet Observation Database](https://www.cobs.si/help/data_policy/) and retain its [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) terms. `observatory/comets/refresh_catalog.py` is an explicit
 maintainer staging command, not an automatic user download. It validates
-timestamps, coverage, response bounds and coordinates before writing a new
+target identities at both providers, timestamps, coverage, response bounds and coordinates before writing a new
 file. Existing frozen comet fixtures are preserved separately for regression
 checks. Meteor activity dates and selected 2027 peaks use IMO calendar Table 5.
 

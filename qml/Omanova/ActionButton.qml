@@ -19,6 +19,7 @@ Button {
     background: Rectangle {
         radius: 6
         color: control.down || control.hovered ? App.Palette.hover : App.Palette.button
+        border.width: control.visualFocus ? 3 : 1
         border.color: control.visualFocus ? App.Palette.accent : App.Palette.border
     }
 }
