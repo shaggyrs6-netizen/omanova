@@ -75,7 +75,7 @@ def source_data(state,source,now,live_path=None):
     return rows,data.get('generated'),now,issues
 
 
-def prepare(state,request,now,live_path=None,*,selected_source=None):
+def prepare(state,request,now,live_path=None,*,selected_source=None,sample_gear=None):
     source=request_source(state,request)
     raw,generated,clock,issues=selected_source if selected_source is not None else source_data(state,source,now,live_path)
     zone=request.get('zone') or (raw[0].get('timeZone') if source.startswith('trip-') and raw else None) or desktop_zone()
@@ -88,6 +88,10 @@ def prepare(state,request,now,live_path=None,*,selected_source=None):
     from observing_context import equipment_profile,match
     from observatory.equipment.equipment import profile
     equipment=equipment_profile() if state.resolve()==LIVE_STATE.resolve() else profile({})
+    if sample_gear is not None:
+        if source!='sample' or state.resolve()==LIVE_STATE.resolve():
+            raise ValueError('Sample equipment is restricted to previews.')
+        equipment=profile({'gear':[sample_gear]})
     rows=[];seen=set()
     for original in raw:
         r=clean_row(original)

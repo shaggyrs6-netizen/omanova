@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+export XDG_DATA_HOME="$PWD/.preview/lab/data" XDG_STATE_HOME="$PWD/.preview/lab/state"
+export OMANOVA_SESSION_TRIAL=1 OPENBLAS_NUM_THREADS=1
+if [[ ! -f .preview/field-trial/settings.json ]]; then
+    .venv/bin/python worker.py --state .preview/field-trial --fixture demo
+    .venv/bin/python observatory/my_night/sample_weather.py
+fi
+exec ./preview-observatory --settings-preview

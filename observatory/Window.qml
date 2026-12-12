@@ -32,6 +32,7 @@ ShellRoot {
     id: shell
     property Core.SkyState stateModel: Core.SkyState { id: sky;applyEquipmentProfile:true }
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
+    readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
     property bool compactOpen: false
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
 
@@ -61,7 +62,7 @@ ShellRoot {
 
     FloatingWindow {
         id: window
-        title: "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
+        title: shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
         color: (ui.pageId === "overview" || ui.pageId === "orbit") && !App.Palette.themed ? "#060e19" : App.Palette.background
         implicitWidth: 1050
         implicitHeight: 700
@@ -69,7 +70,7 @@ ShellRoot {
         onVisibleChanged: if (!visible) Qt.quit()
         Shortcut {
             sequence: "Ctrl+F"
-            enabled: ui.extendedPages && !shell.compactOpen
+            enabled: ui.extendedPages && !shell.compactOpen && !sessionLoader.active
             onActivated: {
                 ui.navigate("sky-finder")
                 Qt.callLater(() => { if (finderLoader.visible) finderLoader.item?.focusSearch() })
@@ -81,7 +82,7 @@ ShellRoot {
                 required property int index
                 required property var modelData
                 sequence: "Ctrl+" + (index+1)
-                enabled: !shell.compactOpen
+                enabled: !shell.compactOpen && !sessionLoader.active
                 onActivated: {
                     const pages = Navigation.sectionPages(modelData.id, ui.extendedPages)
                     if (pages.length) ui.navigate(pages[0].id)
@@ -90,6 +91,7 @@ ShellRoot {
         }
         Shortcut {
             sequence: "Ctrl+D"
+            enabled:!sessionLoader.active
             onActivated: if(!App.Palette.save.running) {
                 const modes = ["normal", "dim", "red"]
                 App.Palette.setObserving(modes[(modes.indexOf(App.Palette.observingMode)+1)%3])
@@ -98,6 +100,7 @@ ShellRoot {
 
         Rectangle {
             id: ui
+            visible: !sessionLoader.active
             anchors.fill: parent
             color: window.color
             readonly property var skyModel: sky
@@ -511,7 +514,7 @@ ShellRoot {
                     id: myNightLoader
                     Layout.fillWidth:true;Layout.fillHeight:true
                     visible:ui.pageId === "my-night";active:ui.extendedPages
-                    sourceComponent:Component {MyNightPages.MyNightPage {sky:ui.skyModel;nightContext:nightModel;onOpenEquipment:ui.navigate("equipment");onRecordObservation:selected=>ui.startObservation(selected)}}
+                    sourceComponent:Component {MyNightPages.MyNightPage {onPlanSession: sessionLoader.active=true;sky:ui.skyModel;nightContext:nightModel;onOpenEquipment:ui.navigate("equipment");onRecordObservation:selected=>ui.startObservation(selected)}}
                 }
                 Loader {Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sites";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"sites";skyModel:sky}}}
                 Loader {id:finderLoader;Layout.fillWidth:true;Layout.fillHeight:true;visible:ui.pageId === "sky-finder";active:visible;sourceComponent:Component {FinderPages.FieldPage {section:"finder";skyModel:sky;nightContext:nightModel;canAddToNight:ui.extendedPages;onOpenEquipment:ui.navigate("equipment");onAddToNight:key=>ui.addToNight("target",key)}}}
@@ -831,6 +834,34 @@ ShellRoot {
             }
         }
 
+        Loader {
+            id: sessionLoader
+            anchors.fill: parent
+            active: false
+            focus: active
+            property int previousVisibility: Window.Windowed
+            sourceComponent: Component {
+                MyNightPages.SessionView {
+                    context: nightModel
+                    onLeave: {
+                        sessionLoader.active=false
+                        ui.navigate("my-night")
+                        myNightLoader.item?.request("view")
+                    }
+                    onPicksAdded:myNightLoader.item?.request("view")
+                    onFieldChangedByUser: on => {
+                        if (on) {
+                            sessionLoader.previousVisibility = sessionLoader.Window.window.visibility
+                            sessionLoader.Window.window.showFullScreen()
+                        } else sessionLoader.Window.window.visibility = sessionLoader.previousVisibility
+                    }
+                }
+            }
+        }
+        Timer {
+            interval:200;repeat:true;running:shell.sessionTrial
+            onTriggered:if(nightModel.contextKey){stop();ui.navigate("my-night");sessionLoader.active=true}
+        }
         IpcHandler {
             target: "omasky-observatory-preview"
             function theme(mode: string): string {

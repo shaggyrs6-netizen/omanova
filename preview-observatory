@@ -18,6 +18,7 @@ if [[ ${1:-} == --live ]]; then
 elif [[ ${1:-} == --settings-preview ]]; then
     shift
     state="$PWD/.preview/settings"
+    if [[ ${OMANOVA_SESSION_TRIAL:-} == 1 ]]; then state="$PWD/.preview/field-trial"; fi
     data="$state"
     fixture=1
     settings_trial=1

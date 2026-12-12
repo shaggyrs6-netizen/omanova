@@ -19,6 +19,7 @@ Item {
     }
     signal recordObservation(var selected)
     signal openEquipment()
+    signal planSession()
     property string framingId:""
     property var result: null
     property string problem: ""
@@ -143,6 +144,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth:true
                     Copy {text:"My Night";font.bold:true;font.pixelSize:30}
+                    App.ActionButton {visible:page.sky.fixture && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1";text:"Plan My Night";enabled:!page.busy && !!page.sharedKey;onClicked:page.planSession()}
                     App.ActionButton {visible:!page.nightContext;text:page.configureOpen?"Hide settings":"Night & location";onClicked:page.configureOpen=!page.configureOpen}
                 }
                 Copy {text:[page.result?.place,page.result?.plan?.night,page.result?.zone].filter(Boolean).join("   ·   ");color:App.Palette.muted}
