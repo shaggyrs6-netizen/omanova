@@ -1,14 +1,18 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.1.15 highlights: Tonight outlook, faster Sky Finder, whole-night Conditions and shared Night & location](docs/screenshots/0.1.15/omanova-0.1.15.webp)
+![OMANOVA 0.1.17 · Plan My Night and Field Mode](docs/screenshots/0.1.17/omanova-0.1.17.webp)
 
-*Release artwork. [Sample screenshot gallery](docs/SCREENSHOTS-0.1.15.md) · [Star-chart reference data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Sample screenshots](docs/SCREENSHOTS-0.1.17.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.1.16** keeps the star field and Earth glow with desktop themes, improves Sky Finder and My Night, and restores ISS countdown priority. [Changes and screenshots](docs/RELEASE-0.1.16.md) · [Changelog](CHANGELOG.md)
+> **Version 0.1.17** adds Plan My Night and full-screen Field Mode. It includes all changes since the last public release, 0.1.15. [Release notes](docs/RELEASE-0.1.17.md) · [Changelog](CHANGELOG.md)
+
+Open **Plan → My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
+
+Optional spoken directions are off by default and require local `flite` and `pw-play` commands. To practise with sample data and a 10× clock, run `./preview-session` after setup. [Practice guide](docs/SESSION-PREVIEW.md)
 
 > The Omarchy marketplace listing is managed separately from GitHub releases. See the [upgrade instructions](#upgrading-an-existing-installation) if you installed the marketplace version.
 
@@ -200,7 +204,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.1.15 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.1.17 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```

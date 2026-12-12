@@ -25,6 +25,4 @@ Escape returns to the plan. Voice starts off. Local speech needs Flite and
 pw-play. The developer trial can use an isolated copy of Flite under
 `.preview/lab/speech/usr`. No voice package is bundled or fetched at startup.
 
-This trial does not enable live scheduling. Remaining work includes live
-clock and freshness checks, richer observing records with optical setups,
-seeing and photos, and outdoor pointing and audio checks.
+For real observations open the installed Observatory and choose **Plan → My Night → Plan My Night**. It uses the real clock, selected location and saved horizon. Practice records remain separate.

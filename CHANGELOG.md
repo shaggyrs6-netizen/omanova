@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.16 — Planning and visibility
+## 0.1.17 — Plan My Night and Field Mode
+
+- Build an itinerary for a chosen time, observing site and equipment. Review the skyline, save offline or add selected stops to My Night.
+- Follow the plan in full-screen Field Mode with real-time countdowns and optional local voice cues. Record seen and missed targets or skip without logging.
+- Includes the local 0.1.16 work below. [Release notes](docs/RELEASE-0.1.17.md) · [Screenshots](docs/SCREENSHOTS-0.1.17.md)
+
+## 0.1.16 — Planning and visibility (local build)
 
 - Keep Local sky stars and the textured Earth glow when using desktop colours in normal mode.
 - Improve target ranking, equipment guidance, forecast-aware timing, offline guide counts and Finder result reuse.
