@@ -46,7 +46,9 @@ Item {
  property string skylineId: ""
  readonly property bool finderMode: section === "finder"
  readonly property var finderRows: dataSet?.rows ?? catalogueRows
- readonly property bool pastNight: !!dataSet && Date.parse(dataSet.nightEnd) <= clock
+ // Calculation freshness uses wall time. Only sample observing windows use the demonstration clock.
+ readonly property double observingTime: skyModel?.fixture && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1" ? skyModel.now : clock
+ readonly property bool pastNight: !!dataSet && Date.parse(dataSet.nightEnd) <= observingTime
  property bool nearby:true
  property bool detailsOpen:false
  property int pageNumber:0
@@ -93,13 +95,13 @@ Item {
  }
  function windowFor(row) {
   const windows = row.windows ?? []
-  return windows.filter(window => root.pastNight || Date.parse(window.event.end) > root.clock)
+  return windows.filter(window => root.pastNight || Date.parse(window.event.end) > root.observingTime)
    .sort((a, b) => root.windowScore(b) - root.windowScore(a))[0] ?? null
  }
  function ranking(row) {
   const windows = row.windows ?? []
   return Math.max(0, ...windows.filter(window =>
-   !window.profileExcluded && (root.pastNight || Date.parse(window.event.end) > root.clock)).map(root.windowScore))
+   !window.profileExcluded && (root.pastNight || Date.parse(window.event.end) > root.observingTime)).map(root.windowScore))
  }
  readonly property var shownRows: {
   if (!finderMode) return (dataSet?.rows ?? []).filter(row => !nearby || row.distanceKm <= 500)
@@ -224,14 +226,17 @@ Item {
  }
  ScrollView {id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth
   ColumnLayout {width:scroll.availableWidth;spacing:14
-   App.InstrumentCard {Layout.fillWidth:true;Layout.margins:18;spacing:10
-    App.PageHeader {eyebrow:root.section==="sites"?"PLAN":"SKY";title:root.section==="sites"?"Destination Sites":"Sky Finder"}
+   App.InstrumentCard {Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22;Layout.topMargin:root.finderMode?0:18;spacing:9
+    radius:13; border.color:App.Palette.line
+    App.PageHeader {visible:!root.finderMode;eyebrow:root.section==="sites"?"PLAN":"SKY";title:root.section==="sites"?"Destination Sites":"Sky Finder"}
     Flow {visible:root.section==="finder";Layout.fillWidth:true;spacing:10
      TextField {
       id: search
       selectionColor: App.Palette.accent; selectedTextColor: App.Palette.background
       onTextChanged: { root.pageNumber = 0; root.detailsId = root.skylineId = root.framingId = "" }
-      width:Math.min(390,Math.max(100,parent.width));implicitHeight:40;maximumLength:80
+      width:Math.max(100,parent.width-(text.length && parent.width>450 ? 132 : 0));implicitHeight:44;maximumLength:80
+      leftPadding:44; font.pixelSize:15
+      Text { x:12; anchors.verticalCenter:parent.verticalCenter;text:"search";font.family:"Material Symbols Outlined";font.pixelSize:22;color:App.Palette.accent }
       placeholderText:"Search name, M / NGC / IC number, or constellation"
       Accessible.name:"Search Sky Finder targets"; Accessible.description:"Ctrl+F focuses search"
       color:App.Palette.ink;placeholderTextColor:App.Palette.muted;selectByMouse:true
@@ -248,11 +253,12 @@ Item {
      visible: root.finderMode
      Layout.fillWidth: true
      spacing: 8
-     App.ActionButton { text: (root.bestFirst ? "● " : "") + qsTr("Best tonight")
+     App.MissionAction {selected:root.bestFirst; text:qsTr("Best tonight")
       onClicked: { root.bestFirst = true; root.pageNumber = 0; search.clear() } }
-     App.ActionButton { text: (!root.bestFirst ? "● " : "") + qsTr("All targets")
+     App.MissionAction {selected:!root.bestFirst; text:qsTr("All targets")
       onClicked: { root.bestFirst = false; root.pageNumber = 0; search.clear() } }
-     App.ActionButton {
+     App.MissionAction {
+      selected:root.includeFaint
       visible: root.bestFirst && !search.text.trim()
       text: root.includeFaint ? qsTr("Hide faint targets") : qsTr("Include faint targets")
       onClicked: { root.includeFaint = !root.includeFaint; root.pageNumber = 0 }
@@ -297,18 +303,26 @@ Item {
    }
    RowLayout {
     visible:root.section==="finder"&&root.shownRows.length>root.pageSize
-    Layout.leftMargin:18
-    Action {text:"Previous targets";enabled:root.pageNumber>0;onClicked:{root.framingId="";root.pageNumber--}}
+    Layout.leftMargin:22
+    App.MissionAction {text:"←  Previous";enabled:root.pageNumber>0;onClicked:{root.framingId="";root.pageNumber--}}
     Copy {text:(root.pageNumber+1)+" / "+Math.ceil(root.shownRows.length/root.pageSize);Layout.fillWidth:false}
-    Action {text:"Next targets";enabled:(root.pageNumber+1)*root.pageSize<root.shownRows.length;onClicked:{root.framingId="";root.pageNumber++}}
+    App.MissionAction {text:"Next  →";enabled:(root.pageNumber+1)*root.pageSize<root.shownRows.length;onClicked:{root.framingId="";root.pageNumber++}}
    }
    GridLayout {
-    Layout.fillWidth:true;Layout.leftMargin:18;Layout.rightMargin:18
-    columns:width>=920 && !root.framingId?2:1;rowSpacing:12;columnSpacing:12
+    Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+    columns:width>=(root.finderMode?805:920) && !root.framingId && !root.detailsId && !root.skylineId ? 2 : 1;rowSpacing:12;columnSpacing:12
    Repeater {id:cards;model:root.pageRows
-    App.ViewPanel {appearance:"mission";id:card;readonly property var firstWindow: root.finderMode ? root.windowFor(modelData) : null;required property var modelData;readonly property var framing:overlay.item;Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.alignment:Qt.AlignTop;implicitHeight:body.implicitHeight+28;border.color:App.Palette.line
+    App.MissionPanel {id:card;readonly property var firstWindow: root.finderMode ? root.windowFor(modelData) : null;required property var modelData;readonly property var framing:overlay.item;Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.alignment:Qt.AlignTop;implicitHeight:body.implicitHeight+28;border.color:App.Palette.line
      ColumnLayout {id:body;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:14;spacing:8
-      Copy {text:card.modelData.name;font.pixelSize:22;font.bold:true}
+      RowLayout {
+       Layout.fillWidth:true
+       Copy {text:card.modelData.name;font.pixelSize:20;font.bold:true}
+       Copy {
+        visible:root.finderMode
+        Layout.fillWidth:false; font.family:"Material Symbols Outlined"; font.pixelSize:25; color:App.Palette.accent
+        text:card.modelData.kind==="landmark"?"star":/galaxy/i.test(card.modelData.type||"")?"orbit":/cluster/i.test(card.modelData.type||"")?"grain":"blur_on"
+       }
+      }
       Copy {visible:root.section==="sites";text:(card.modelData.area||"")+" · "+(root.useMiles?((card.modelData.distanceKm||0)/1.609344).toFixed(0)+" mi":(card.modelData.distanceKm||0).toFixed(0)+" km")+" straight-line";color:App.Palette.accent}
       Copy {visible:root.section==="sites";text:card.modelData.darkness||""}
       Copy {visible:root.section==="sites";text:card.modelData.access||"";color:App.Palette.warning}
@@ -323,7 +337,7 @@ Item {
        visible: root.finderMode
        text: !root.dataSet ? qsTr("Catalogue entry · viewing time unavailable")
         : root.old ? qsTr("Viewing time stale")
-        : card.firstWindow ? (root.pastNight ? qsTr("Past window · ") : "") + card.firstWindow.when
+        : card.firstWindow ? (root.pastNight ? qsTr("Past window · ") : "") + (card.firstWindow.rangeLabel || card.firstWindow.when)
          : qsTr("No remaining window this night")
        color: card.firstWindow && !root.old ? App.Palette.accent : App.Palette.muted
        font.bold: !!card.firstWindow && !root.old
@@ -332,7 +346,7 @@ Item {
        visible: root.finderMode && !!card.firstWindow && !root.old
        text: card.firstWindow
         ? qsTr("%1 · %2° up around %3 · geometry only").arg(card.firstWindow.event.look.direction)
-          .arg(card.firstWindow.event.look.el).arg(card.firstWindow.lookWhen)
+          .arg(card.firstWindow.event.look.el).arg(card.firstWindow.peakLabel || card.firstWindow.lookWhen)
         : ""
       }
       Copy {
@@ -346,18 +360,19 @@ Item {
        visible: root.finderMode
        Layout.fillWidth: true
        spacing: 6
-       App.ActionButton {
+       App.MissionAction {
+        primary:true
         visible: root.canAddToNight && (!root.nightContext || !!root.sharedKey)
         text: qsTr("Add to My Night")
         Accessible.name: qsTr("Add %1 to My Night").arg(card.modelData.name)
         onClicked: root.addToNight(card.modelData.id)
        }
-       App.ActionButton {
+       App.MissionAction {
         visible: !!card.firstWindow && !root.old && !!root.dataSet?.skyline
         text: root.skylineId === card.modelData.id ? qsTr("Hide skyline") : qsTr("View skyline")
         onClicked: root.skylineId = root.skylineId === card.modelData.id ? "" : card.modelData.id
        }
-       App.ActionButton {
+       App.MissionAction {
         text: root.detailsId === card.modelData.id ? qsTr("Hide details") : qsTr("Details")
         onClicked: root.detailsId = root.detailsId === card.modelData.id ? "" : card.modelData.id
        }
@@ -378,7 +393,7 @@ Item {
        sourceComponent: ColumnLayout {
         Copy {
          text: card.firstWindow ? qsTr("Skyline at %1 · window also accounts for darkness and a 20° minimum")
-          .arg(card.firstWindow.lookWhen) : ""
+          .arg(card.firstWindow.peakLabel || card.firstWindow.lookWhen) : ""
          color: App.Palette.muted
         }
         Trips.HorizonChart {
@@ -444,7 +459,7 @@ Item {
       }
       Repeater {model:root.finderMode && root.detailsId===card.modelData.id && !root.old ? card.modelData.windows||[] : []
        ColumnLayout {required property var modelData;Layout.fillWidth:true;spacing:6
-        Copy {text:(root.clock>Date.parse(modelData.event.end)?"Ended window · ":"")+(modelData.when||modelData.event.start+" — "+modelData.event.end);font.bold:true}
+        Copy {text:(root.observingTime>Date.parse(modelData.event.end)?"Ended window · ":"")+(modelData.when||modelData.event.start+" — "+modelData.event.end);font.bold:true}
         Copy {text:"Look "+modelData.event.look.direction+" · "+modelData.event.look.az+"° azimuth · "+modelData.event.look.el+"° up · "+(modelData.lookWhen||modelData.event.look.time)}
         Canvas {id:compass;property var aim:parent.modelData.event.look;Layout.preferredWidth:210;Layout.preferredHeight:145
          onAimChanged:requestPaint();onWidthChanged:requestPaint();onHeightChanged:requestPaint()

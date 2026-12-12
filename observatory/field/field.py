@@ -108,7 +108,7 @@ def finder_inputs(source, fixture):
 def finder_key(source, night, fixture, inputs):
     # No raw coordinates or profile details in the stored key. Bump the format
     # when scoring, thresholds or projection conventions change.
-    payload = [1, source, night, fixture, inputs, CAT]
+    payload = [2, source, night, fixture, inputs, CAT]
     return hashlib.sha256(json.dumps(payload,sort_keys=True,allow_nan=False).encode()).hexdigest()
 
 
@@ -123,6 +123,16 @@ def reusable(value, key, now):
                 and all(isinstance(row['windows'],list) for row in rows))
     except (KeyError,ValueError,TypeError,AttributeError,OverflowError):
         return False
+
+
+def window_caption(start, end, peak, zone):
+    a, b, highest = (stamp.astimezone(ZoneInfo(zone)) for stamp in (start, end, peak))
+    # Keep both dates and offsets across daylight saving changes.
+    if a.utcoffset() != b.utcoffset():
+        return {"rangeLabel": f"{a:%a %H:%M %Z} – {b:%a %H:%M %Z}",
+                "peakLabel": f"{highest:%H:%M %Z}"}
+    finish = b.strftime("%a %H:%M" if a.date() != b.date() else "%H:%M")
+    return {"rangeLabel": f"{a:%a %H:%M} – {finish} {b:%Z}", "peakLabel": highest.strftime("%H:%M")}
 
 
 def finder(request,fixture=False,now=None,*,inputs=None):
@@ -193,7 +203,7 @@ def finder(request,fixture=False,now=None,*,inputs=None):
                    'source':target.get('source',CAT['coordinateSource']),'valid_until':iso(now+timedelta(hours=2))}
                 assessment=match(r,selected,now,include_field=False)
                 moon_free_seconds = sum(max(0, (min(b, right)-max(a, left)).total_seconds()) for left, right in ms)
-                windows.append({'moonFreeSeconds': round(moon_free_seconds), 'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
+                windows.append({**window_caption(a,b,when,tz),'moonFreeSeconds': round(moon_free_seconds), 'when':local_stamp(a,tz)+' — '+local_stamp(b,tz),'lookWhen':local_stamp(when,tz),'event':r,'equipment':assessment['notes'] if assessment else ['Equipment unknown'],'profileExcluded':bool(selected['filter'] and assessment and assessment['excluded']),
                     'moonAltitude':round(moonalt),'moonPercent':round(100*float(almanac.fraction_illuminated(eph,'moon',ts.from_datetime(when))))})
             rows.append({**target,'windows':windows,'status':'Potential geometry only; brightness/conditions unconfirmed' if windows else 'No usable window: below threshold, daylight or saved horizon blocked'})
     return {'finderKey':finder_key(source,day.isoformat(),fixture,(p,terrain,selected)),

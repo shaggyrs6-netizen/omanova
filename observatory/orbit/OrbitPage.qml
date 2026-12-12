@@ -9,7 +9,7 @@ import Quickshell.Io
 ColumnLayout {
     id: ui
     property var formatDistance: (km, digits) => km.toLocaleString(Qt.locale(), 'f', digits) + " km"
-    spacing: 13
+    spacing: 12
     property bool useTonightTracks: false
     property var orbitData: null
     property var initialTarget: null
@@ -47,7 +47,7 @@ ColumnLayout {
     readonly property color ink: App.Palette.ink
     readonly property color muted: App.Palette.muted
     readonly property color line: App.Palette.line
-    readonly property int margin: width < 650 ? 14 : 25
+    readonly property int margin: width < 650 ? 14 : 22
     onStationChanged: {
         const preferred = station ? station.passes.findIndex(pass => pass.id === station.preferred) : -1
         passIndex = Math.max(0, preferred)
@@ -86,13 +86,19 @@ ColumnLayout {
         font.weight: Font.DemiBold
         font.letterSpacing: 1.1
     }
-    component Fact: ColumnLayout {
+    component Fact: App.MissionPanel {
         id: fact
         property string label
         property string value
-        spacing: 3
-        Tag { text: fact.label }
-        Copy { text: fact.value; font.pixelSize: 19; font.weight: Font.DemiBold }
+        Layout.preferredWidth: 1
+        implicitHeight: facts.implicitHeight+24
+        ColumnLayout {
+            id:facts
+            anchors { left:parent.left; right:parent.right; verticalCenter:parent.verticalCenter; margins:14 }
+            spacing:4
+            Tag { text: fact.label; font.letterSpacing:.7 }
+            Copy { text: fact.value; font.pixelSize: 20; font.weight: Font.DemiBold }
+        }
     }
     component StationButton: Button {
         id: button
@@ -150,25 +156,25 @@ ColumnLayout {
         text: calculate.running ? "Calculating ground tracks from cached elements…" : ui.loadMessage
         color: ui.muted
     }
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: ui.margin
-        Layout.bottomMargin: 0
-        spacing: 5
-        App.PageHeader { eyebrow:"MISSION CONTROL"; title:"Orbit"; description:qsTr("Compare the ground track with the sky at your observing point.") }
-    }
     Flow {
         Layout.fillWidth:true
         Layout.leftMargin:ui.margin;Layout.rightMargin:ui.margin
         spacing:8
         Repeater {model:["ISS","Tiangong"];delegate:StationButton {}}
         ComboBox {
-            width:Math.min(390,parent.width)
+            width:Math.min(414,parent.width)
             height:39
             model:ui.station ? ui.station.passes.map(pass =>
                 ui.time(pass.rise,"ddd d MMM · HH:mm") + " local · " +
                 (pass.confidence === "Stale orbit" ? "stale orbit" : pass.windows.length ? "viewing window" : "geometric pass")) : []
             id: passChoice
+            background:Rectangle {radius:9;color:App.Palette.field;border.color:passChoice.activeFocus?ui.accent:ui.line}
+            contentItem:Copy {
+                text:passChoice.displayText
+                maximumLineCount:1;elide:Text.ElideRight
+                verticalAlignment:Text.AlignVCenter
+                leftPadding:7;rightPadding:24
+            }
             function syncSelection() {
                 currentIndex = ui.selected ? ui.passIndex : -1
             }
@@ -188,9 +194,9 @@ ColumnLayout {
     }
     GridLayout {
         Layout.fillWidth:true;Layout.leftMargin:ui.margin;Layout.rightMargin:ui.margin
-        columns:width>=720?2:1;columnSpacing:14;rowSpacing:14
-        App.ViewPanel {
-            appearance:"mission"
+        columns:width>=650?2:1;columnSpacing:14;rowSpacing:14
+        App.MissionPanel {
+            instrument:true
             Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
             implicitHeight:localBody.implicitHeight+28
             ColumnLayout {
@@ -200,7 +206,7 @@ ColumnLayout {
                 Copy {text:qsTr("Local sky");font.pixelSize:19;font.bold:true}
                 Core.Compass {
                     id: skyCompass
-                    Layout.fillWidth:true;Layout.preferredHeight:270
+                    Layout.fillWidth:true;Layout.preferredHeight:258
                     accent:ui.accent
                     points:ui.localTrack
                     marker:ui.sample
@@ -212,14 +218,14 @@ ColumnLayout {
                 }
                 Copy {
                     visible: skyCompass.hasStarBackdrop
-                    text: qsTr("Illustrative star field")
+                    text: qsTr("Illustrative star field · North up")
                     color: ui.muted
                     font.pixelSize: 12
                 }
             }
         }
-        App.ViewPanel {
-            appearance:"mission"
+        App.MissionPanel {
+            instrument:true
             Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:1
             implicitHeight:earthBody.implicitHeight+28
             ColumnLayout {
@@ -235,9 +241,10 @@ ColumnLayout {
                     }
                 }
                 Item {
-                    Layout.fillWidth:true;Layout.preferredHeight:250
+                    Layout.fillWidth:true;Layout.preferredHeight:240
                     OrbitGlobe {
                         id:earthGlobe
+                        overview:true
                         anchors.fill:parent
                         observer:ui.orbitData?.observer || null;selected:ui.flatMap?null:ui.selected
                         sample:ui.flatMap?null:ui.sample;accent:ui.accent
@@ -255,31 +262,53 @@ ColumnLayout {
             }
         }
     }
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.leftMargin: ui.margin; Layout.rightMargin: ui.margin
-        spacing: 4
-        Copy {
-            text: ui.sample ? "Predicted position · " + ui.time(ui.sample.time, "ddd d MMM · HH:mm:ss") + " local" : "No predicted pass available"
-            color: ui.accent
-            font.weight: Font.DemiBold
+    App.MissionPanel {
+        Layout.fillWidth:true;Layout.leftMargin:ui.margin;Layout.rightMargin:ui.margin
+        implicitHeight:controls.implicitHeight+20
+        ColumnLayout {
+            id:controls
+            anchors {left:parent.left;right:parent.right;top:parent.top;leftMargin:15;rightMargin:15;topMargin:10}
+            spacing:2
+            GridLayout {
+                Layout.fillWidth:true
+                columns:width>=660?2:1
+                Copy {
+                    text:ui.sample ? "Predicted  ·  "+ui.time(ui.sample.time, "HH:mm:ss")+" local" : "No pass data"
+                    color:ui.accent;font.pixelSize:17;font.bold:true
+                }
+                Flow {
+                    Layout.preferredWidth:Math.min(controls.width,425)
+                    spacing:5
+                    Repeater {
+                        model:ui.selected?[ui.selected.rise,ui.selected.peak,ui.selected.set]:[]
+                        App.MissionAction {
+                            required property var modelData
+                            required property int index
+                            text:["Rise","Peak","Set"][index]+"  "+ui.time(modelData,"HH:mm:ss")
+                            selected:ui.sample?.time===modelData
+                            onClicked:ui.sampleIndex=ui.selected.pass.reduce((best,p,i,a)=>
+                                Math.abs(Date.parse(p.time)-Date.parse(modelData)) <
+                                Math.abs(Date.parse(a[best].time)-Date.parse(modelData)) ? i : best,0)
+                        }
+                    }
+                }
+            }
+            App.PassSlider {
+                Layout.fillWidth:true
+                implicitHeight:33
+                // A fixed range prevents Qt clamping the thumb to the previous pass length.
+                readonly property int last: Math.max(1,(ui.selected?.pass.length || 0)-1)
+                from:0;to:1
+                value:ui.sampleIndex/last;stepSize:1/last;enabled:!!ui.selected
+                onMoved:ui.sampleIndex=Math.round(value*last)
+                Accessible.name:"Scrub from geometric rise to set"
+            }
+            Copy {text:ui.status();color:ui.selected?.confidence==="Stale orbit"?App.Palette.warning:ui.muted}
         }
-        App.PassSlider {
-            Layout.fillWidth: true
-            from: 0
-            to: ui.selected ? Math.max(1, ui.selected.pass.length - 1) : 1
-            value: ui.sampleIndex
-            stepSize: 1
-            enabled: !!ui.selected
-            onMoved: ui.sampleIndex = Math.round(value)
-            Accessible.name: "Scrub from geometric rise to set"
-            palette.highlight: ui.accent
-        }
-        Copy { text: ui.status(); color: ui.muted }
     }
     GridLayout {
         columns: width < 660 ? 2 : 4
-        rowSpacing: 10; columnSpacing: 15
+        rowSpacing: 10; columnSpacing: 12
         Layout.fillWidth: true
         Layout.leftMargin: ui.margin; Layout.rightMargin: ui.margin
         Fact { Layout.fillWidth: true; label: "TRUE BEARING"; value: ui.sample ? ui.sample.az + "° " + ui.direction(ui.sample.az) : "—" }

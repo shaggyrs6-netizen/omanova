@@ -139,6 +139,9 @@ ShellRoot {
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
+            readonly property bool atlas: ["star-chart","sky-finder","sky-view"].includes(pageId)
+            readonly property bool tracking: ["orbit","live-orbit"].includes(pageId)
+            readonly property var shortcuts: atlas ? ["star-chart","sky-finder","sky-view"] : ["orbit","live-orbit","transits"]
             readonly property bool showingPlanets: pageId === "planets"
             readonly property bool ownScroll: ["planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
@@ -186,6 +189,7 @@ ShellRoot {
             }
             function navigate(id) {
                 if (!Navigation.available(extendedPages).some(p => p.id === id)) return false
+                if (extraPages.visible) extraPages.close()
                 nightPicker.editing = false
                 panorama = false
                 if (pageId !== id) {
@@ -294,8 +298,8 @@ ShellRoot {
                 }
                 Copy { text: layer.amount === null ? "—" : layer.amount + "%"; Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight }
             }
-            component Scope: App.ViewPanel {
-                appearance:"mission"
+            component Scope: App.MissionPanel {
+                instrument:true
                 id: scope
                 property string label
                 property var marker: null
@@ -360,7 +364,7 @@ ShellRoot {
                     spacing: 8
                     Copy {
                         id: missionTitle
-                        text: ui.panorama ? "Horizon View" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.tracking ? "Orbit" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
@@ -406,11 +410,50 @@ ShellRoot {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
+                    Layout.leftMargin: streamlined ? 22 : ui.gutter; Layout.rightMargin: Layout.leftMargin
                     visible: ui.pageId !== "overview"
-                    Layout.topMargin: 6; Layout.bottomMargin: 10
+                    readonly property bool streamlined: ui.atlas || ui.tracking
+                    id: sectionBar
+                    Layout.topMargin: streamlined ? 0 : 6
+                    Layout.bottomMargin: streamlined ? 12 : 10
+                    RowLayout {
+                        visible: sectionBar.streamlined && sectionBar.width >= 640
+                        Layout.fillWidth: true
+                        spacing: 7
+                        Repeater {
+                            model: ui.shortcuts.filter(key=>ui.sectionPages.some(p=>p.id===key))
+                            App.MissionAction {
+                                required property string modelData
+                                text: modelData==="orbit" ? "Pass tracks" : Navigation.page(modelData).label
+                                selected: ui.pageId===modelData
+                                onClicked: ui.navigate(modelData)
+                            }
+                        }
+                        App.MissionAction {
+                            text: ui.atlas ? "More sky  ▾" : "More tools  ▾"
+                            onClicked: extraPages.open()
+                            Menu {
+                                id: extraPages
+                                y:parent.height
+                                width:222
+                                background:Rectangle {color:App.Palette.surface;radius:9;border.color:ui.line}
+                                Repeater {
+                                    model:ui.sectionPages.filter(p=>!ui.shortcuts.includes(p.id))
+                                    MenuItem {
+                                        required property var modelData
+                                        text:modelData.label
+                                        implicitHeight:42
+                                        onTriggered:{ const key=modelData.id; extraPages.close(); ui.navigate(key) }
+                                        contentItem:Copy {text:parent.text;padding:9}
+                                        background:Rectangle {color:parent.highlighted ? App.Palette.hover : "transparent"}
+                                    }
+                                }
+                            }
+                        }
+                        Item {Layout.fillWidth:true}
+                    }
                     Flow {
-                        visible: ui.width >= 720
+                        visible: !sectionBar.streamlined && ui.width >= 720
                         Layout.fillWidth: true
                         spacing: 5
                         Repeater {
@@ -426,7 +469,7 @@ ShellRoot {
                     }
                     ComboBox {
                         id: pageChoice
-                        visible: ui.width < 720
+                        visible: sectionBar.streamlined ? sectionBar.width < 640 : ui.width < 720
                         Layout.fillWidth: true
                         Layout.minimumWidth: 100
                         implicitHeight: 42
@@ -666,15 +709,20 @@ ShellRoot {
             Component {
                 id: skyView
                 ColumnLayout {
-                    spacing: 15
-                    App.PageHeader { Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter; Layout.topMargin: ui.gutter; eyebrow: "SKY"; title: "Sky View" }
+                    spacing: 13
+                    Copy {
+                        Layout.leftMargin:22; Layout.rightMargin:22; Layout.fillWidth:true
+                        text:ui.event ? ui.event.name+"   /   "+Qt.formatDateTime(new Date(ui.event.start),"ddd d MMM · HH:mm")+" local   ·   Pass from your active location" : "No station track available"
+                        color:ui.muted
+                    }
                     GridLayout {
                         columns: width < 600 ? 1 : 2
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
-                        rowSpacing: 18; columnSpacing: 25
+                        Layout.leftMargin: 22; Layout.rightMargin: 22
+                        rowSpacing: 18; columnSpacing: 12
                         Scope { Layout.fillWidth: true; Layout.preferredWidth: 470; label: ui.event?.name || "Local sky"; marker: ui.predicted }
                         App.InstrumentCard {
+                            radius:13; border.color:ui.line
                             Layout.fillWidth: true
                             Layout.preferredWidth: 290
                             spacing: 9
@@ -703,8 +751,9 @@ ShellRoot {
                         }
                     }
                     App.InstrumentCard {
+                            radius:13; border.color:ui.line
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter; Layout.bottomMargin: ui.gutter
+                        Layout.leftMargin: 22; Layout.rightMargin: 22; Layout.bottomMargin: 22
                         Copy { text: "Scrub predicted pass" }
                         App.PassSlider {
                             Layout.fillWidth: true

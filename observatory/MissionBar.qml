@@ -88,7 +88,7 @@ Rectangle {
                     enabled: !!key
                     visible: !Nav.page(key)?.extended || bar.host.extendedPages
                     text: key ? modelData[1] : ""; glyph: modelData[2]
-                    chosen: bar.panorama ? key === "panorama" : bar.host.pageId === key
+                    chosen: bar.panorama ? key === "panorama" : (key==="star-chart" && bar.host.atlas) || (key==="orbit" && bar.host.tracking) || bar.host.pageId === key
                     onClicked: bar.choose(key)
                     Text { visible: !parent.key && !bar.compact; x: 13; anchors.verticalCenter: parent.verticalCenter; text:"OBSERVING"; font.letterSpacing: 1.5; font.pixelSize: 11; color: bar.host.muted }
                 }

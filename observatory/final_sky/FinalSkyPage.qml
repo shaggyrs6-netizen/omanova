@@ -21,7 +21,6 @@ Item {
  property string pending: ""
  property string result: ""
  property double clock: Date.now()
- property bool flatEarth:false
  property int stationIndex: 0
  property bool satellitesOn:false
  property string fixtureTime:""
@@ -110,7 +109,7 @@ Item {
  function rotateCamera(degrees) {cameraAngle=((Math.round(degrees)%360)+360)%360}
  function request() {
   if(job.running){queuedRequest=true;return}
-  pending=JSON.stringify({kind:section,source:source,time:instant.text,chartOffset:chartOffset,satellites:section==="chart"&&satellitesOn,fixtureNow:fixture?fixtureTime:""})+"\n"
+  pending=JSON.stringify({kind:section,source:source,time:instant.text,chartOffset:chartOffset,satellites:section==="chart"&&satellitesOn,fixtureNow:fixture?(fixtureTime || (Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1" ? skyModel.data?.generated : "")):""})+"\n"
   if(section!=="live" && section!=="chart")dataSet=null
   result="Calculating locally…";job.stdinEnabled=true;job.running=true
  }
@@ -135,23 +134,38 @@ Item {
  component Action:TripControls.TripButton {enabled:!job.running}
  ScrollView {id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth;ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
   ColumnLayout {width:scroll.availableWidth;spacing:14
-   ColumnLayout {Layout.fillWidth:true;Layout.margins:16;spacing:9
-    App.PageHeader {visible:root.section!=="chart";eyebrow:root.section==="live"||root.section==="transits"?"SATELLITES":"SKY";title:root.title}
-    Copy {visible:root.section!=="chart";text:root.section==="polar"?"Set up an equatorial mount or star tracker. This aligns the tracking axis; it is not needed for ordinary alt-az viewing.":root.section==="live"?"ISS and Tiangong calculated from cached orbital elements. The ordinary Orbit page retains pass tracks and scrubbing.":"Search for ISS and Tiangong alignments with the Sun or Moon at this exact observing place. Candidates remain unconfirmed.";color:App.Palette.muted}
+   ColumnLayout {Layout.fillWidth:true;Layout.margins:16;Layout.topMargin:root.section==="chart" || root.section==="live" ? 0 : 16;Layout.leftMargin:22;Layout.rightMargin:22;spacing:11
+    App.PageHeader {visible:root.section!=="chart" && root.section!=="live";eyebrow:root.section==="live"||root.section==="transits"?"SATELLITES":"SKY";title:root.title}
+    Copy {visible:root.section!=="chart" && root.section!=="live";text:root.section==="polar"?"Set up an equatorial mount or star tracker. This aligns the tracking axis; it is not needed for ordinary alt-az viewing.":root.section==="live"?"ISS and Tiangong calculated from cached orbital elements. The ordinary Orbit page retains pass tracks and scrubbing.":"Search for ISS and Tiangong alignments with the Sun or Moon at this exact observing place. Candidates remain unconfirmed.";color:App.Palette.muted}
     Copy {visible:root.section==="transits";text:"SOLAR SAFETY · Never use unfiltered binoculars, a telescope or a camera to look at the Sun. Appropriate solar filters must be secured over the FRONT of every optical instrument. Eclipse glasses alone do not protect through optics. Equipment preferences do not certify solar safety.";color:App.Palette.warning;font.bold:true}
     RowLayout {
      visible:root.section==="chart";Layout.fillWidth:true
      ColumnLayout {
       Layout.fillWidth:true
-      Copy {text:qsTr("Star Chart");font.bold:true;font.pixelSize:29}
-      Copy {text:[root.dataSet?.place,root.dataSet?.localTime?.slice(0,16).replace("T"," "),root.dataSet?.zone].filter(Boolean).join("  ·  ");color:App.Palette.muted}
+      Copy {text:root.dataSet?.place || qsTr("Local sky");font.bold:true;font.pixelSize:17}
+      Copy {text:[root.dataSet?.localTime?.slice(0,16).replace("T"," "),root.dataSet?.zone].filter(Boolean).join("  ·  ");color:App.Palette.muted}
      }
-     App.ActionButton {text:root.controlsOpen?qsTr("Hide controls"):qsTr("Chart controls");onClicked:root.controlsOpen=!root.controlsOpen}
+     App.MissionAction {
+      visible:root.width>=750
+      text:skyChart.guides?"Constellations ✓":"Constellations"
+      selected:skyChart.guides
+      onClicked:skyChart.guides=!skyChart.guides
+     }
+     App.MissionAction {
+      visible:root.width>=630
+      text:skyChart.names?"Labels ✓":"Labels"
+      selected:skyChart.names
+      onClicked:skyChart.names=!skyChart.names
+     }
+     App.MissionAction {selected:root.controlsOpen;text:root.controlsOpen?qsTr("Hide controls"):qsTr("Chart controls");onClicked:root.controlsOpen=!root.controlsOpen}
     }
     Flow {visible:root.section!=="chart" || root.controlsOpen;Layout.fillWidth:true;spacing:8
+     App.MissionAction {visible:root.section==="chart" && root.width<750; text:"Constellations"; selected:skyChart.guides; onClicked:skyChart.guides=!skyChart.guides}
+     App.MissionAction {visible:root.section==="chart" && root.width<630; text:"Labels"; selected:skyChart.names; onClicked:skyChart.names=!skyChart.names}
      Repeater {model:[{id:"active",label:"Active location"},{id:"trip-home",label:"Trip Home"},{id:"trip-destination",label:"Trip destination"}]
       Action {required property var modelData;text:(root.source===modelData.id?"● ":"")+modelData.label;onClicked:{root.source=modelData.id;root.dataSet=null;root.resetChartClock();if(root.section!=="transits")root.request()}}
      }
+     App.MissionAction {visible:root.section==="live";text:"Refresh locally";enabled:!job.running;onClicked:root.request()}
      TripControls.TripChoice {
       visible:root.section==="chart";width:210
       Accessible.name:qsTr("Select chart object")
@@ -164,13 +178,14 @@ Item {
      Action {visible:root.section==="chart";text:root.framing?"Camera framing · On":"Camera framing · Off";onClicked:root.framing=!root.framing}
      Action {visible:root.section==="chart"&&!root.satellitesOn;text:root.exactTimeOpen?"Hide exact time":"Set exact time";onClicked:root.exactTimeOpen=!root.exactTimeOpen}
     }
-    Flow {visible:root.section!=="chart"||(root.controlsOpen&&!root.satellitesOn&&root.exactTimeOpen);Layout.fillWidth:true;spacing:10
+    Flow {visible:(root.section!=="live"&&root.section!=="chart")||(root.controlsOpen&&!root.satellitesOn&&root.exactTimeOpen);Layout.fillWidth:true;spacing:10
      TripControls.TripField {id:instant;visible:root.section==="chart"||root.section==="polar";width:250;maximumLength:32;placeholderText:"UTC: 2026-11-15T02:00Z";Accessible.name:"Chart or pole time, ISO date with timezone";enabled:!job.running&&!root.satellitesOn;onTextEdited:{chartDelay.stop();root.chartAnchor=0;root.chartOffset=0}}
      Action {text:root.section==="transits"?"Search next 24 hours locally":"Refresh locally";onClicked:root.request()}
      Action {visible:root.section==="chart"||root.section==="polar";text:"Use current time";onClicked:{root.resetChartClock();root.request()}}
     }
-    Copy {visible:root.section!=="chart"||job.running||!root.dataSet;text:root.result;color:App.Palette.muted}
-    Copy {visible:root.section!=="chart"&&!!root.dataSet;text:(root.fixture?"DEMONSTRATION · ":"")+(root.dataSet?.place||"")+" · "+(root.dataSet?.localTime||"")+" · "+(root.dataSet?.zone||"")+"\nUTC "+(root.dataSet?.time||"");color:App.Palette.accent}
+    Copy {visible:(root.section!=="chart" && root.section!=="live")||(root.section==="chart" && job.running)||!root.dataSet;text:root.result;color:App.Palette.muted}
+    Copy {visible:root.section==="live"&&!!root.dataSet;text:[root.fixture?"Sample position":"Calculated position",root.dataSet?.localTime?.slice(0,19).replace("T"," "),root.dataSet?.zone,root.dataSet?.time].filter(Boolean).join("   ·   ");color:App.Palette.muted}
+    Copy {visible:root.section!=="chart"&&root.section!=="live"&&!!root.dataSet;text:(root.fixture?"DEMONSTRATION · ":"")+(root.dataSet?.place||"")+" · "+(root.dataSet?.localTime||"")+" · "+(root.dataSet?.zone||"")+"\nUTC "+(root.dataSet?.time||"");color:App.Palette.accent}
     Copy {visible:root.expired;text:"Old calculation / clock changed · refresh before using. Positions and candidates below are inspect-only.";color:App.Palette.warning;font.bold:true}
     Action {visible:root.section==="chart"&&root.satellitesOn;text:root.visibleOnly?"Potentially visible only":"All above horizon";onClicked:root.visibleOnly=!root.visibleOnly}
     Copy {visible:root.section==="chart"&&root.satellitesOn;text:"LIVE SKY · current time, refreshed every 5 seconds from cached elements. Toggle off to choose another chart time. Tap a satellite for details.";color:App.Palette.accent}
@@ -237,12 +252,23 @@ Item {
      id:atlasGrid
      visible:root.section==="chart"&&!!root.dataSet
      Layout.fillWidth:true;columnSpacing:12;rowSpacing:12
-     columns:width>=830?2:1
+     columns:width>=665?2:1
      SkyChart {
       id:skyChart
       Layout.fillWidth:true;Layout.preferredWidth:560;Layout.minimumWidth:0
-      Layout.preferredHeight:atlasGrid.columns===2 ? Math.max(280,Math.min(420,root.height-192)) : Math.min(380,width)
-      Copy {x:12;y:9;text:qsTr("Local sky");font.bold:true;font.pixelSize:17}
+      Layout.preferredHeight:atlasGrid.columns===2 ? Math.max(334,Math.min(565,root.height-190)) : Math.min(380,width)
+      Copy {x:16;y:14;text:qsTr("Local sky");font.bold:true;font.pixelSize:18}
+      Copy {
+       anchors {bottom:parent.bottom; left:parent.left; margins:14}
+       visible:parent.width>350
+       text:qsTr("East on left");color:App.Palette.muted;font.pixelSize:12
+      }
+      Copy {
+       anchors {bottom:parent.bottom;right:parent.right;margins:14}
+       visible:parent.width>350
+       text:root.dataSet?.sunAltitude>-6 ? "Bright sky" : "North up"
+       color:root.dataSet?.sunAltitude>-6 ? App.Palette.warning : App.Palette.muted;font.pixelSize:12
+      }
       dataSet:root.dataSet;formatDistance:root.skyModel.formatDistance
       satellites:root.satellitesOn&&root.layerCurrent?
           (root.dataSet?.satellites?.objects||[]).filter(s=>s.el>=0&&(!root.visibleOnly||s.potential)):[]
@@ -261,8 +287,8 @@ Item {
       Layout.fillWidth:true;Layout.preferredWidth:275;Layout.minimumWidth:195;Layout.alignment:Qt.AlignTop
       Layout.columnSpan:root.cameraMode&&!!root.axes ? atlasGrid.columns : 1
       spacing:10
-      App.ViewPanel {
-       appearance:"mission";Layout.fillWidth:true;implicitHeight:details.implicitHeight+32
+      App.MissionPanel {
+       Layout.fillWidth:true;implicitHeight:details.implicitHeight+32
        ColumnLayout {
         id:details;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:16;spacing:7
         readonly property var item:skyChart.selectedObject
@@ -270,7 +296,7 @@ Item {
         readonly property string pickKey: !item ? "" : skyChart.selectedSatellite ? String(item.id) : item.myNightKey || item.name
         readonly property bool saved: root.myNightPicks.some(p=>p.id===(referenceOnly?"r:":"t:")+pickKey)
         onPickKeyChanged:root.chartSaveError=""
-        Copy {text:qsTr("Selected object");color:App.Palette.muted}
+        Copy {text:qsTr("SELECTED OBJECT");font.letterSpacing:1.4;font.pixelSize:12;color:App.Palette.accent}
         RowLayout {
          Layout.fillWidth:true
          Copy {text:details.item?.name || qsTr("Outside chart");font.bold:true;font.pixelSize:30}
@@ -299,7 +325,8 @@ Item {
          Copy {text:details.item?Math.round(details.item.az)%360+"° "+["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"][Math.round(details.item.az/22.5)%16]:"";font.bold:true;font.pixelSize:20}
          Copy {text:details.item?Math.round(details.item.el)+"° up":"";font.bold:true;font.pixelSize:20}
         }
-        App.ActionButton {
+        App.MissionAction {
+         primary:!details.saved; Layout.fillWidth:true
          visible:!!root.nightEditor && !!details.item
          text:details.saved?qsTr("In My Night"):root.chartSavePending?qsTr("Saving…"):qsTr("Add to My Night")
          enabled:!!details.pickKey && !details.saved && !root.nightEditor?.busy && !root.chartSavePending
@@ -328,10 +355,14 @@ Item {
         Copy {visible:!!skyChart.selectedSatellite && !!details.item;text:skyChart.selectedSatellite && details.item?root.skyModel.formatDistance(details.item.rangeKm,0)+" · "+qsTr("elements %1 h old").arg(details.item.ageHours.toFixed(1))+" · "+details.item.status:"";color:App.Palette.muted}
        }
       }
-      App.ViewPanel {
-       appearance:"mission";Layout.fillWidth:true;implicitHeight:atlasBody.implicitHeight+24
+      App.MissionPanel {
+       Layout.fillWidth:true;implicitHeight:atlasBody.implicitHeight+24
        ColumnLayout {id:atlasBody;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:12;spacing:5
-       Copy {text:qsTr("My Night");font.pixelSize:19;font.bold:true}
+       RowLayout {
+        Layout.fillWidth:true
+        Copy {text:qsTr("My Night");font.pixelSize:18;font.bold:true}
+        App.MissionAction {visible:!!root.myNightPath;text:"Open ↗";Accessible.name:"Open My Night";onClicked:root.openMyNight()}
+       }
        Copy {visible:!!root.myNightDate;text:root.myNightDate;color:App.Palette.muted}
        Copy {
         visible:!root.myNightPicks.length
@@ -339,17 +370,17 @@ Item {
         color:App.Palette.muted
        }
        Repeater {
-        model:root.myNightPicks.slice(0,4)
+        model:root.myNightPicks.slice(0,2)
         Copy {required property var modelData;text:modelData.name || "";font.bold:true}
        }
-       Copy {visible:root.myNightPicks.length>4;text:qsTr("%1 more in My Night").arg(root.myNightPicks.length-4);color:App.Palette.muted}
-       App.ActionButton {visible:!!root.myNightPath;text:qsTr("Open My Night");onClicked:root.openMyNight()}
+       Copy {visible:root.myNightPicks.length>2;text:qsTr("%1 more in My Night").arg(root.myNightPicks.length-2);color:App.Palette.muted}
+
       }
      }
      }
 
-     App.ViewPanel {
-      appearance:"mission";visible:!root.satellitesOn && !!root.chartAnchor
+     App.MissionPanel {
+      visible:!root.satellitesOn && !!root.chartAnchor
       Layout.fillWidth:true;Layout.columnSpan:atlasGrid.columns
       implicitHeight:ruler.implicitHeight+22
       RowLayout {
@@ -401,21 +432,14 @@ Item {
      Copy {text:"1. Level the mount and set its latitude scale to the pole altitude above.\n2. Aim the tracking axis towards the TRUE pole, using your mount manual.\n3. Use the reference star’s offset for orientation only, then use the manufacturer’s alignment procedure.\nThis upright sky diagram is NOT a polar-scope reticle. Optics can mirror, invert or rotate it. Saved trees/terrain can block the reference star; confirm the view outdoors."}
     }
     }
-    App.InstrumentCard {visible:root.section==="live"&&!!root.dataSet;Layout.fillWidth:true;spacing:10
-     Flow {Layout.fillWidth:true;spacing:8
-      Repeater {model:["ISS","Tiangong"];Action {required property string modelData;required property int index;text:(root.stationIndex===index?"● ":"")+modelData;onClicked:root.stationIndex=index}}
-     }
-     RowLayout {
-      App.ActionButton {text:qsTr("Globe");enabled:root.flatEarth;onClicked:root.flatEarth=false}
-      App.ActionButton {text:qsTr("Flat map");enabled:!root.flatEarth;onClicked:root.flatEarth=true}
-     }
-     OrbitComponents.OrbitGlobe {visible:!root.flatEarth;Layout.fillWidth:true;Layout.preferredHeight:270
-      observer:root.dataSet?.observer||null;sample:root.station?.usable&&!root.expired?root.station:null
-      selected:root.station?.usable?{track:root.station.track,pass:[]}:null
-     }
-     OrbitComponents.GroundMap {visible:root.flatEarth;Layout.fillWidth:true;observer:root.dataSet?.observer||null;sample:root.station?.usable&&!root.expired?root.station:null;selected:root.station?.usable?{track:root.station.track,pass:[]}:null}
-     Copy {text:!root.station?"No cached station positions.":!root.station.usable?root.station.name+" · stale / future elements: current marker withheld.":root.station.name+" · "+Number(root.station.el).toFixed(1)+"° up · "+Number(root.station.az).toFixed(1)+"° true bearing · "+root.skyModel.formatDistance(root.station.slant,0)+" slant range\n"+(root.station.el>0?"Above geometric horizon":"Below geometric horizon")+" · "+(root.station.sunlit?"station sunlit":"station in shadow")+" · "+(root.station.skyDark?"sky dark enough":"sky bright")+" · visibility unconfirmed";color:root.expired?App.Palette.warning:App.Palette.ink}
-     Copy {text:root.station?"Element epoch "+root.station.epoch+" · age "+Number(root.station.ageHours).toFixed(1)+" h":"";color:App.Palette.muted}
+    OrbitComponents.StationView {
+     visible:root.section==="live" && !!root.dataSet
+     Layout.fillWidth:true
+     station:root.station
+     dataSet:root.section==="live"?root.dataSet:null
+     expired:root.expired
+     formatDistance:root.skyModel.formatDistance
+     onSelectStation:index=>root.stationIndex=index
     }
     App.InstrumentCard {
      visible:root.section==="transits"&&!root.dataSet
