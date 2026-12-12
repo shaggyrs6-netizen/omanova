@@ -33,6 +33,12 @@ A new Observatory for Omarchy, built with Astra 6.3. Start on **Tonight**, click
 - Fixed a layout loop that could freeze Destination Sites. Opening My Horizon from the sidebar now starts on the Home horizon.
 - Six Settings sections and a redesigned middle-click compact panel share the Observatory's controls and colours. Keyboard focus, narrow-window navigation and theme support have been updated.
 
+## More reliable installation
+
+As [@salmun-nister](https://github.com/salmun-nister) put it in [issue #3](https://github.com/shaggyrs6-netizen/omanova/issues/3), “the shell answers, just slowly”. Thanks for diagnosing the timeout and contributing the retry logic and tests in [PR #4](https://github.com/shaggyrs6-netizen/omanova/pull/4).
+
+The installer now allows 20 seconds per attempt by default and tries up to three times. If Omarchy still hasn't confirmed the widget, follow the printed command to finish worker setup with your original login choice.
+
 ## Upgrading
 
 Keep your existing observing data and settings. The redesign does not require a new profile, a change to login startup or the optional wallpaper. Close the Observatory after saving any draft. Use the [upgrade instructions](../README.md#upgrading-an-existing-installation) and reopen the window. If the bar still shows the previous interface, reload the Omarchy shell plugins as described there.

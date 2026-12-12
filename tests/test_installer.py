@@ -31,6 +31,7 @@ class InstallerTests(unittest.TestCase):
                         PATH=f'{self.bin}:/usr/bin:/bin', QA=str(self.root),
                         OMANOVA_TEST_PYTHON=str(SOURCE / '.venv/bin/python'),
                         GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
+        self.env.pop('OMARCHY_SHELL_IPC_TIMEOUT', None)
         self.env.pop('BASH_ENV', None)
         self.env.pop('GIT_CONFIG_COUNT', None)
         for f in ['install', 'manifest.json', 'BarWidget.qml', 'SkyState.qml',
@@ -80,6 +81,16 @@ elif [[ $2 == list ]]; then
  else
   echo '[{"id":"io.github.shaggyrs6-netizen.omanova"}]'
  fi
+elif [[ $2 == enable ]]; then
+ count=$(cat "$QA/enable-count" 2>/dev/null || echo 0)
+ count=$((count + 1))
+ echo "$count" >"$QA/enable-count"
+ echo "${OMARCHY_SHELL_IPC_TIMEOUT-unset}" >>"$QA/enable-timeouts"
+ if [[ -f "$QA/enable-never" ]] || { [[ -f "$QA/enable-busy" ]] && ((count < 3)); }; then
+  echo 'omarchy-shell is not responding' >&2
+  exit 1
+ fi
+ echo "Enabled io.github.shaggyrs6-netizen.omanova"
 fi
 ''')
         self.script(self.bin / 'uv', '#!/bin/bash\nexit 0\n')
@@ -198,6 +209,55 @@ printf '%s\\n' "$*" >"$QA/sudo-called"
         result = self.run_install(input='y\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / 'sudo-called').read_text().strip(), 'pacman -S --needed uv')
+
+    def test_busy_shell_enable_is_retried(self):
+        (self.root / 'enable-busy').touch()
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Enabled io.github.shaggyrs6-netizen.omanova', result.stdout)
+        self.assertEqual((self.root / 'enable-count').read_text().strip(), '3')
+        self.assertEqual((self.root / 'enable-timeouts').read_text().splitlines(), ['20s'] * 3)
+        self.assertTrue((self.root / 'running').exists())
+        self.assertTrue((self.home / '.config/systemd/user/omanova-worker.service').is_file())
+
+    def test_unanswered_enable_stops_with_recovery_instructions(self):
+        (self.root / 'enable-never').touch()
+        result = self.run_install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / 'enable-count').read_text().strip(), '3')
+        self.assertIn('did not confirm the widget', result.stderr)
+        self.assertIn('worker setup is incomplete', result.stderr)
+        self.assertIn('running: ./install\n', result.stderr)
+        self.assertNotIn('--autostart', result.stderr)
+        self.assertFalse((self.root / 'running').exists())
+        self.assertFalse((self.home / '.config/systemd/user/omanova-worker.service').exists())
+        self.assertIn('rescanPlugins', result.stderr)
+        self.assertNotIn('OMANOVA is ready', result.stdout)
+
+    def test_enable_timeout_override_and_recovery_with_autostart(self):
+        self.env['OMARCHY_SHELL_IPC_TIMEOUT'] = '35s'
+        failure = self.root / 'enable-never'
+        failure.touch()
+        result = self.run_install('--autostart')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('running: ./install --autostart', result.stderr)
+        self.assertEqual((self.root / 'enable-timeouts').read_text().splitlines(), ['35s'] * 3)
+        self.assertFalse((self.root / 'enabled').exists())
+        failure.unlink()
+        result = self.run_install('--autostart')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / 'running').exists())
+        self.assertTrue((self.root / 'enabled').exists())
+        self.assertEqual((self.root / 'enable-count').read_text().strip(), '4')
+
+    def test_existing_worker_restored_after_unconfirmed_enable(self):
+        self.assertEqual(self.run_install().returncode, 0)
+        (self.root / 'enable-never').touch()
+        result = self.run_install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.root / 'running').exists())
+        self.assertFalse((self.root / 'enabled').exists())
+        self.assertNotIn('OMANOVA is ready', result.stdout)
 
     def test_foreground_worker_refused(self):
         import fcntl

@@ -2,6 +2,7 @@
 
 ## 0.2.0 — Mission Control and Horizon View
 
+- Retry widget activation on slow Omarchy shells and explain how to finish setup. Thanks to @salmun-nister for [PR #4](https://github.com/shaggyrs6-netizen/omanova/pull/4).
 - Redesign the Observatory and compact panel, add 360° Horizon View, and connect Tonight, Sky Atlas and Orbit.
 - Add hourly conditions, Moon phase cards, planet timelines, eclipse diagrams and clearer navigation for launches, observing, trips and settings.
 - Fix the Destination Sites freeze, pass slider position and initial Home horizon selection.
