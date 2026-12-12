@@ -305,7 +305,7 @@ ColumnLayout {
                                 spacing:2
                                 RowLayout {
                                     Layout.fillWidth:true
-                                    Text {Layout.fillWidth:true;elide:Text.ElideRight;textFormat:Text.PlainText;text:((row.modelData.notes||"").startsWith("Field trial · Missed")?"Missed · ":"")+row.modelData.seen;color:App.Palette.ink;font.bold:true;font.pixelSize:16}
+                                    Text {Layout.fillWidth:true;elide:Text.ElideRight;textFormat:Text.PlainText;text:(/^Field (trial|Mode) · Missed/.test(row.modelData.notes||"")?"Missed · ":"")+row.modelData.seen;color:App.Palette.ink;font.bold:true;font.pixelSize:16}
                                     Text {text:page.localLabel(row.modelData.observed,"HH:mm");color:App.Palette.accent;font.pixelSize:14}
                                 }
                                 Text {Layout.fillWidth:true;elide:Text.ElideRight;textFormat:Text.PlainText;text:row.modelData.place;color:App.Palette.muted;font.pixelSize:13}

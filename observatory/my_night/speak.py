@@ -1,4 +1,4 @@
-"""Speak a short local cue only on explicit request in the sample session."""
+"""Speak a short local cue only on explicit request in Field Mode."""
 from pathlib import Path
 import os
 import shutil
@@ -9,7 +9,8 @@ import tempfile
 
 def render(text, directory):
     root = Path(__file__).resolve().parents[2]
-    local = root/'.preview/lab/speech/usr'
+    local = (root/'.preview/lab/speech/usr' if os.environ.get('OMASKY_FIXTURE')=='1'
+             else Path(os.environ.get('XDG_DATA_HOME') or Path.home()/'.local/share')/'omasky/voice/usr')
     env = dict(os.environ)
     engine = shutil.which('flite')
     if not engine and (local/'bin/flite').is_file():
@@ -23,7 +24,7 @@ def render(text, directory):
 
 
 if __name__ == '__main__':
-    if os.environ.get('OMASKY_FIXTURE')!='1' or os.environ.get('OMANOVA_SESSION_TRIAL')!='1':
+    if os.environ.get('OMASKY_FIXTURE') not in ('0','1'):
         raise SystemExit(1)
     cue = sys.stdin.readline(301).strip()
     if not 0<len(cue)<300:

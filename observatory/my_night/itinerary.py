@@ -1,4 +1,4 @@
-"""Local, fixture-only session planner. No service, account or internet access."""
+"""Local observing session planner. No service, account or internet access."""
 from contextlib import closing
 from datetime import datetime, timedelta, UTC
 from zoneinfo import ZoneInfo
@@ -8,6 +8,7 @@ import os
 import sys
 import re
 import uuid
+import hashlib
 import numpy as np
 from skyfield.api import Star, load, load_file, wgs84
 from skyfield import almanac
@@ -53,7 +54,7 @@ def bounds(day, zone, req, now):
         raise ValueError('Choose a session length.')
     start = max(now, noon)
     if end-start<STEP:
-        raise ValueError('This sample night has ended. Choose another date.')
+        raise ValueError('This observing night has ended. Choose another date.')
     return start,end
 
 
@@ -92,12 +93,17 @@ def schedule(start, end, fixed, tracks, minutes, saved, missed):
     return sorted(stops,key=lambda s:s['at'])
 
 
-def generate(req, data, state, now):
+def site_key(place,terrain):
+    values = [place.get(k) for k in ('lat','lon','elevation','timezone','name','horizon','observingHeight')]
+    return hashlib.sha256(json.dumps([values,terrain],sort_keys=True).encode()).hexdigest()
+
+
+def generate(req, data, state, now, fixture=True):
     source, night = req['source'],req['night']
     if source not in plan.SOURCES: raise ValueError('Select an observing place.')
-    context=plan.snapshot_context(data,now,True)
-    place,terrain=plan.get_point(source,True,context[3])
-    if source=='active' and place['name']=='Public Nashville sample' and not place['horizon'] and not terrain:
+    context=plan.snapshot_context(data,now,fixture)
+    place,terrain=plan.get_point(source,fixture,context[3])
+    if fixture and source=='active' and place['name']=='Public Nashville sample' and not place['horizon'] and not terrain:
         # Illustrative obstructions for the public sample only.
         place=dict(place,horizon=[
             {'from':335,'to':28,'height':12,'name':'Trees'},
@@ -114,8 +120,9 @@ def generate(req, data, state, now):
     saved={p['id'][2:] for p in read(state/'plan.json',{'picks':[]})['picks'] if p['kind']=='target'}
     missed={}
     for row in read_log(data/'observing-log'/FILENAME)['entries']:
-        if row['place']==place['name'] and row['notes'].startswith('Field trial · '):
-            missed.setdefault(row['seen'],row['notes'].startswith('Field trial · Missed'))
+        prefix='Field trial · ' if fixture else 'Field Mode · '
+        if row['place']==place['name'] and (row.get('notes') or '').startswith(prefix):
+            missed.setdefault(row['seen'],row['notes'].startswith(prefix+'Missed'))
     times=[start+i*STEP for i in range(int((end-start)//STEP)+1)]
     ts=load.timescale(builtin=True)
     site=wgs84.latlon(place['lat'],place['lon'],elevation_m=place['elevation']+place.get('observingHeight',1.7))
@@ -136,7 +143,7 @@ def generate(req, data, state, now):
                 if raw['kind']!='station' or raw['visibility']!='possible' or not raw['recommended']:continue
                 item=dict(id='e:'+raw['id'],kind='event',name=raw['name'],site=place_key(context[3]),
                           station=raw['station_id'],event=plan.clean_row(raw))
-                _,r,_,eligible=plan.event_chart(item,context,place,start,end,now,True,terrain,eph,ts,site)
+                _,r,_,eligible=plan.event_chart(item,context,place,start,end,now,fixture,terrain,eph,ts,site)
                 if not eligible or not r or r['visibility']!='possible':continue
                 if r['look']['el']<context[0].get('observing',{}).get('minimum_elevation',10):continue
                 look=r['look']; t=utc(look['time'])
@@ -196,29 +203,50 @@ def generate(req, data, state, now):
         if s['limit']>end:s['limit']=end
         s['limitTime']=stamp(s['limit'])
         for k in ('at','until','peak','limit'):s[k]=iso(s[k])
-    return dict(token=uuid.uuid4().hex,source=source,night=night,place=place['name'],zone=zone.key,
+    return dict(token=uuid.uuid4().hex,fixture=fixture,created=iso(now),siteKey=site_key(place,terrain),
+                fetched=fetched,source=source,night=night,place=place['name'],zone=zone.key,
                 gear=GEAR[gear],sky=kit['sky'],start=stamp(start),finish=stamp(end),
                 horizon=[round(float(h),1) for h in horizon(np.arange(0,360,5))],
                 weather=weather_note,rows=stops)
 
 
-def handle(data, req, now=DEMO_NOW):
-    state=data/'my-night'
+def handle(data, req, now=DEMO_NOW, *, fixture=True):
+    state=data/'my-night' if fixture else data.parent/'omanova-my-night'
     action=req.get('action','plan')
     with lock(state):
         path=state/'itinerary.json'
         if action=='plan':
-            result=generate(req,data,state,now)
+            result=generate(req,data,state,now,fixture)
             write(path,result)
             return result
         session=read(path,None)
-        if not session or session['token']!=req.get('token'):
+        if not session or session.get('fixture') is not fixture or session['token']!=req.get('token'):
             raise ValueError('This itinerary has changed. Plan again.')
         rows=session['rows']
         ids=req.get('ids',[])
         if not isinstance(ids,list) or not ids or not all(isinstance(i,int) and 0<=i<len(rows) for i in ids):
             raise ValueError('Choose a stop first.')
         chosen=[row for i,row in enumerate(rows) if i in ids]
+        if not fixture:
+            context=plan.snapshot_context(data,now,False)
+            place,terrain=plan.get_point(session['source'],False,context[3])
+            if site_key(place,terrain)!=session['siteKey']:
+                raise ValueError('Location or skyline changed. Build a new plan.')
+            if not plan.fresh(session['created'],now,7200):
+                raise ValueError('This plan has expired. Build a new plan.')
+            if action=='log' and utc(chosen[0]['at'])>now:
+                raise ValueError('This stop has not started yet.')
+            if action!='log':
+                if any(utc(s['until'])<=now for s in chosen):
+                    raise ValueError('A stop has expired. Deselect it or build a new plan.')
+                for s in chosen:
+                    if s['kind']=='station' and (not context[4] or not any(
+                            e['id']==s['item']['event']['id'] and e.get('recommended') and
+                            e.get('visibility')=='possible' and utc(e['end'])>now
+                            for e in context[2].get('events',[]))):
+                        raise ValueError('Station data changed. Build a new plan.')
+            if not context[0].get('weather') or not plan.fresh(session.get('fetched'),now,21600):
+                for s in chosen:s['cloud']=None
         if action=='add':
             saved=read(state/'plan.json',None)
             if saved is None:
@@ -232,16 +260,20 @@ def handle(data, req, now=DEMO_NOW):
             write(state/'plan.json',saved)
             return dict(message=f'{len(extra)} new picks. My Night shows the best times for each target. Save offline to keep this exact schedule.')
         if action=='guide':
-            offline=data/'offline'
+            offline=data/'offline' if fixture else data.parent/'omanova-offline'
             events=[]
             for s in chosen:
                 events.append(dict(id=s['item']['id'],kind=s['kind'],name=s['name'],start=s['at'],end=s['until'],
-                    visibility='unconfirmed',reason=s['why']+' · '+session['gear']+' · simulated itinerary',
+                    visibility='unconfirmed',reason=s['why']+' · '+session['gear']+(' · simulated itinerary' if fixture else ' · planned session'),
                     look=dict(time=s['peak'],el=s['el'],az=s['az'],direction=s['direction']),
-                    conditions=dict(label='Uncertain',reason='Sample conditions only.')))
-            deck=plan.offline.prepare(offline,dict(source='sample',night=session['night'],zone=session['zone']),
+                    conditions=dict(label='Uncertain',fetched=session.get('fetched') if s['cloud'] is not None else None,
+                                    reason='Forecast unknown' if s['cloud'] is None else str(s['cloud'])+'% forecast cloud.')))
+            source='sample' if fixture else ('live' if session['source']=='active' else session['source'])
+            deck=plan.offline.prepare(offline,dict(source=source,night=session['night'],zone=session['zone']),
                                       now,selected_source=(events,iso(now),now,[]),
-                                      sample_gear=next(k for k,v in GEAR.items() if v==session['gear']))
+                                      session_profile={'gear':[next(k for k,v in GEAR.items() if v==session['gear'])],'sky':session['sky']})
+            if any(r['staleAtCapture'] or r['unsupported'] for r in deck['rows']) or len(deck['rows'])!=len(chosen):
+                raise ValueError('Some stops no longer qualify. Build a new plan.')
             with lock(offline):
                 guide,_=plan.offline.persist(offline,deck,now)
             return dict(message=f'{len(events)} stops saved in Offline Cards.',guide=str(offline/'guides'/guide/'guide.html'))
@@ -253,13 +285,14 @@ def handle(data, req, now=DEMO_NOW):
             note=req.get('note','').strip()
             if len(note)>500:raise ValueError('Keep notes under 500 characters.')
             cloud='unknown' if s['cloud'] is None else str(s['cloud'])+'%'
-            notes=(f"Field trial · {outcome} · {session['gear']} · {s['direction']} {s['el']}° up\n"
-                   f"Sample cloud {cloud} · Moon {s['moon']}% · {s['why']}\n"+note)
+            prefix='Field trial' if fixture else 'Field Mode'
+            notes=(f"{prefix} · {outcome} · {session['gear']} · {s['direction']} {s['el']}° up\n"
+                   f"Planned cloud {cloud} · Moon {s['moon']}% · {s['why']}\n"+note)
             add_observation(data/'observing-log',dict(seen=s['name'],place=session['place'],
-                observed=utc(s['peak']).astimezone(ZoneInfo(session['zone'])).isoformat(),notes=notes))
+                observed=(utc(s['peak']) if fixture else now).astimezone(ZoneInfo(session['zone'])).isoformat(),notes=notes))
             s['outcome']=outcome
             write(path,session)
-            return dict(message=outcome+' saved in the sample log.')
+            return dict(message=outcome+(' saved in the sample log.' if fixture else ' saved in Observing Log.'))
         raise ValueError('Unknown session action.')
 
 
@@ -267,11 +300,15 @@ if __name__=='__main__':
     os.umask(0o077)
     try:
         data=Path(os.environ.get('OMASKY_STATE','')).resolve()
-        if os.environ.get('OMASKY_FIXTURE')!='1' or not data.is_relative_to(ROOT/'.preview') or read(data/'snapshot.json',{}).get('demo') is not True:
-            raise ValueError('This trial requires sample data.')
+        fixture=os.environ.get('OMASKY_FIXTURE')=='1'
+        if fixture:
+            if not data.is_relative_to(ROOT/'.preview') or read(data/'snapshot.json',{}).get('demo') is not True:
+                raise ValueError('This trial requires sample data.')
+        elif data!=plan.DEFAULT_STATE.resolve() or read(data/'snapshot.json',{}).get('demo') is not False:
+            raise ValueError('Live Observatory data unavailable. Check the worker.')
         raw=sys.stdin.buffer.readline(8193)
         if not raw.endswith(b'\n') or len(raw)>8192:raise ValueError('Invalid session request.')
-        print(json.dumps(handle(data,json.loads(raw)),allow_nan=False))
+        print(json.dumps(handle(data,json.loads(raw),DEMO_NOW if fixture else datetime.now(UTC),fixture=fixture),allow_nan=False))
     except (ValueError,TypeError,KeyError,OSError,OverflowError) as err:
         print(json.dumps(dict(error=str(err) if isinstance(err,ValueError) else 'Check the selected night and sample data.')))
         sys.exit(1)

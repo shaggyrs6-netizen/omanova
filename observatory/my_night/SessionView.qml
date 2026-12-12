@@ -11,6 +11,23 @@ FocusScope {
     signal leave()
     signal fieldChangedByUser(bool on)
     signal picksAdded()
+    readonly property bool sampleMode: context.skyModel.fixture
+    property double clock: Date.now()
+    readonly property bool stale: !sampleMode && !!session &&
+        (!(clock >= Date.parse(session.created) && clock-Date.parse(session.created)<7200000)
+         || context.skyModel.snapshotStale)
+    readonly property bool cloudCurrent: sampleMode || (context.skyModel.data?.settings?.weather === true &&
+        clock>=Date.parse(session?.fetched) && clock-Date.parse(session?.fetched)<21600000)
+    function usable(row) {
+        if (sampleMode) return true
+        if (!row || stale || Date.parse(row.until)<=clock) return false
+        if (row.kind!=="station") return true
+        return !context.skyModel.plannerStale && context.skyModel.plannedEvents.some(e=>
+            e.id===row.item.event.id && e.recommended && e.visibility==="possible")
+    }
+    readonly property bool validStop: !!stop && usable(stop)
+    readonly property bool waiting: !sampleMode && !!stop && clock<Date.parse(stop.at)
+    readonly property var available: ids.filter(i=>usable(rows[i]) && !outcomes[i])
     property bool field: false
     property var session: null
     property int current: 0
@@ -32,7 +49,7 @@ FocusScope {
     readonly property var rows: session?.rows || []
     readonly property var stop: rows[current] ?? null
     readonly property var ids: rows.map((s,i)=>i).filter(i=>!excluded.includes(i))
-    readonly property int nextIndex: ids.find(i=>i>current) ?? -1
+    readonly property int nextIndex: available.find(i=>i>current) ?? -1
     readonly property var next: rows[nextIndex] ?? null
     readonly property color ink: field?"#ff8978":App.Palette.ink
     readonly property color muted: field?"#fa6459":App.Palette.muted
@@ -59,8 +76,8 @@ FocusScope {
     function invalidate(){session=null;notice="Choose Build plan to update the itinerary."}
     function toggle(i){excluded=excluded.includes(i)?excluded.filter(x=>x!==i):excluded.concat(i)}
     function startField(){
-        if(!ids.length||busy)return
-        notice="";scroll.contentItem.contentY=0;field=true;complete=false;fieldChangedByUser(true);selectStop(ids[0])
+        if(!available.length||busy)return
+        notice="";scroll.contentItem.contentY=0;field=true;complete=false;fieldChangedByUser(true);selectStop(available[0])
     }
     function endField(){
         if(!field)return
@@ -73,7 +90,7 @@ FocusScope {
             "W":"west","WNW":"west north west","NW":"north west","NNW":"north north west"})[direction]
     }
     function speak(){
-        if(!stop||!voice||!field||complete||!speaker.item)return
+        if(!validStop||waiting||!voice||!field||complete||!speaker.item)return
         speaker.item.readout(stop.name+", "+compassName(stop.direction)+", "+Math.round(stop.el)+" degrees up.")
     }
     function selectStop(i){
@@ -82,10 +99,21 @@ FocusScope {
     }
     function record(result){outcome=result;submit("log")}
     function countdown(t){
-        const s=Math.ceil((Date.parse(t)-Date.parse(stop.at))/1000-elapsed)
-        return s<=0?"now":Math.floor(s/60)+"m "+String(s%60).padStart(2,"0")+"s"
+        const s=Math.ceil((Date.parse(t)-(sampleMode?Date.parse(stop.at)+1000*elapsed:clock))/1000)
+        if (s<=0) return "now"
+        if (s>=86400) return Math.floor(s/86400)+"d "+Math.floor(s%86400/3600)+"h"
+        if (s>=3600) return Math.floor(s/3600)+"h "+Math.floor(s%3600/60)+"m"
+        return Math.floor(s/60)+"m "+String(s%60).padStart(2,"0")+"s"
     }
-    Timer {interval:1000;repeat:true;running:view.field&&!view.complete&&!view.paused;onTriggered:view.elapsed+=10}
+    Timer {interval:1000;repeat:true;running:view.sampleMode&&view.field&&!view.complete&&!view.paused;onTriggered:view.elapsed+=10}
+    Timer {
+        interval:1000;repeat:true;running:!view.sampleMode
+        onTriggered: {
+            const before=view.waiting
+            view.clock=Date.now()
+            if(before&&!view.waiting)view.speak()
+        }
+    }
     Loader {
         id:speaker
         active:view.voice
@@ -113,7 +141,7 @@ FocusScope {
                 if(data.error||code){view.notice=data.error||"Session unavailable.";return}
                 if(view.verb==="plan"){
                     view.session=data
-                    view.notice=data.rows.length?"":"No suitable stops. Try a longer session, different kit or another night."
+                    view.notice=data.rows.length?"":"No suitable stops. Try a longer session or change Night & location in My Night."
                 }else{
                     view.notice=data.message
                     if(view.verb==="add")view.picksAdded()
@@ -125,7 +153,15 @@ FocusScope {
             }catch(e){view.notice="Could not read the session. Try again."}
         }
     }
-    Component.onCompleted: {forceActiveFocus();Qt.callLater(()=>submit("plan"))}
+    Component.onCompleted: {
+        forceActiveFocus()
+        const saved=context.skyModel.equipmentProfile
+        if(!sampleMode && saved){
+            gear=saved.gear?.[0]||"eye"
+            sky=saved.sky||"unknown"
+        }
+        Qt.callLater(()=>submit("plan"))
+    }
     Shortcut {sequence:"Escape";enabled:!view.busy;onActivated:if(view.field)view.endField();else view.leave()}
     Rectangle {anchors.fill:parent;color:view.base}
     MouseArea {anchors.fill:parent;onWheel:w=>w.accepted=true}
@@ -139,7 +175,7 @@ FocusScope {
         implicitHeight:view.field?54:42
         leftPadding:13;rightPadding:13
         focusPolicy:Qt.StrongFocus
-        background:Rectangle {radius:7;color:b.active?view.accent:b.hovered?view.edge:view.surface
+        background:Rectangle {radius:7;color:b.active&&b.enabled?view.accent:b.hovered?view.edge:view.surface
             border.width:b.visualFocus?3:1;border.color:b.visualFocus?view.ink:b.active?view.accent:view.edge}
         contentItem:Text {text:b.text;color:!b.enabled?view.muted:b.active?view.base:view.ink
             font.pixelSize:view.field?17:14;font.bold:true;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
@@ -160,7 +196,7 @@ FocusScope {
                     Layout.fillWidth:true
                     ColumnLayout {
                         spacing:4
-                        Cap {text:view.field?"FIELD MODE   /   SAMPLE CLOCK ×10":"OMANOVA   /   SAMPLE NIGHT"}
+                        Cap {text:view.field?(view.sampleMode?"FIELD MODE   /   SAMPLE CLOCK ×10":"FIELD MODE   /   REAL TIME"):(view.sampleMode?"OMANOVA   /   SAMPLE NIGHT":"OMANOVA   /   OBSERVING SESSION")}
                         Copy {text:view.field?(view.complete?"Session complete":"Stop "+(view.ids.indexOf(view.current)+1)+" of "+view.ids.length):"Plan My Night";font.pixelSize:28;font.bold:true}
                     }
                     B {text:view.field?"Back to plan":"My Night";enabled:!view.busy;onClicked:if(view.field)view.endField();else view.leave()}
@@ -189,7 +225,12 @@ FocusScope {
                     B {text:"Build plan";active:!view.session;enabled:!view.busy;onClicked:view.submit("plan")}
                 }
                 Copy {visible:!!text;text:view.notice;color:view.accent;font.bold:true}
-                Copy {visible:view.complete;text:"Recorded "+Object.keys(view.outcomes).length+" of "+view.ids.length+" stops. Skipped stops leave no log entry. Open Log from the Observatory to review your sample observations.";font.pixelSize:21}
+                Copy {
+                    visible:!view.sampleMode && (view.stale || (view.field && !view.validStop && !view.complete))
+                    text:view.stale?"Plan expired or worker data stale. Rebuild before observing.":"Stop ended or station data changed. Skip or rebuild the plan."
+                    color:view.accent;font.bold:true
+                }
+                Copy {visible:view.complete;text:"Recorded "+Object.keys(view.outcomes).length+" of "+view.ids.length+" stops. Skipped stops leave no log entry. Open Log from the Observatory to review your observations.";font.pixelSize:21}
                 GridLayout {
                     visible:!!view.stop&&!view.complete
                     Layout.fillWidth:true;columns:view.small||view.field?1:2;columnSpacing:14;rowSpacing:12
@@ -217,7 +258,7 @@ FocusScope {
                                     contentItem:Column {
                                         spacing:4
                                         Text {width:parent.width;elide:Text.ElideRight;text:modelData.name;font.pixelSize:16;font.bold:true;color:view.ink}
-                                        Text {width:parent.width;elide:Text.ElideRight;text:modelData.time+"   ·   "+modelData.direction+" "+Math.round(modelData.el)+"°   ·   "+(view.outcomes[index]|| (modelData.kind==="station"?"Fixed pass":modelData.cloud==null?"Cloud unknown":modelData.cloud+"% cloud"));font.pixelSize:13;color:view.muted}
+                                        Text {width:parent.width;elide:Text.ElideRight;text:modelData.time+"   ·   "+modelData.direction+" "+Math.round(modelData.el)+"°   ·   "+(view.outcomes[index]|| (!view.usable(modelData)?"Recheck":modelData.kind==="station"?"Fixed pass":!view.cloudCurrent||modelData.cloud==null?"Cloud unknown":modelData.cloud+"% cloud"));font.pixelSize:13;color:view.muted}
                                     }
                                 }
                             }
@@ -230,11 +271,11 @@ FocusScope {
                             id:detail;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:15;spacing:8
                             Cap {text:(view.session?.gear||"")+"   /   "+(view.stop?.time||"")+" – "+(view.stop?.endTime||"")}
                             Copy {text:view.stop?.name||"";font.pixelSize:view.field?34:23;font.bold:true}
-                            Copy {text:view.stop?"Look "+view.stop.direction+"   ·   "+view.stop.az+"° bearing   ·   "+view.stop.el+"° up at "+view.stop.lookTime:"";font.pixelSize:view.field?24:17;color:view.accent}
+                            Copy {text:view.validStop?"Look "+view.stop.direction+"   ·   "+view.stop.az+"° bearing   ·   "+view.stop.el+"° up at "+view.stop.lookTime:"";font.pixelSize:view.field?24:17;color:view.accent}
                             Canvas {
                                 id:plot
                                 Layout.fillWidth:true;Layout.preferredHeight:view.field?Math.max(145,Math.min(320,view.height*0.29)):144
-                                property var sample:view.stop
+                                property var sample:view.validStop?view.stop:null
                                 property color line:view.accent
                                 onSampleChanged:requestPaint()
                                 onLineChanged:requestPaint()
@@ -259,17 +300,17 @@ FocusScope {
                                     c.fillStyle=view.accent;c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fill()
                                 }
                             }
-                            Copy {text:view.stop?view.stop.why+(view.stop.retry?" · Try again tonight":"")+"   ·   "+(view.stop.cloud==null?"Cloud unknown":view.stop.cloud+"% cloud")+"   ·   Moon "+view.stop.moon+"% "+(view.stop.moonUp?"above horizon":"below horizon"):"";color:view.muted}
-                            Copy {visible:view.field;text:!view.stop?"":(view.countdown(view.stop.limit)==="now"?"Window ended":view.stop.limitLabel+" in "+view.countdown(view.stop.limit))+"   ·   "+(view.next?"Next "+view.next.name+" in "+view.countdown(view.next.at):"Last target");font.pixelSize:18;font.bold:true}
+                            Copy {text:view.stop?view.stop.why+(view.stop.retry?" · Try again tonight":"")+"   ·   "+(!view.cloudCurrent||view.stop.cloud==null?"Cloud unknown":view.stop.cloud+"% cloud")+"   ·   Moon "+view.stop.moon+"% "+(view.stop.moonUp?"above horizon":"below horizon"):"";color:view.muted}
+                            Copy {visible:view.field&&view.validStop;text:!view.stop?"":view.waiting?"Starts in "+view.countdown(view.stop.at):(view.countdown(view.stop.limit)==="now"?"Window ended":view.stop.limitLabel+" in "+view.countdown(view.stop.limit))+"   ·   "+(view.next?"Next "+view.next.name+" in "+view.countdown(view.next.at):"Last target");font.pixelSize:18;font.bold:true}
                         }
                     }
                 }
-                Copy {visible:!view.field&&!!view.session;text:"Sample skyline · Up to 12 stops. Gaps are free time. Visibility is uncertain. The log uses the simulated time.";color:view.muted}
+                Copy {visible:!view.field&&!!view.session;text:!view.sampleMode?"Up to 12 stops · Gaps are free time. Gear choices apply to this plan only. Rebuild after two hours or if conditions change.":"Sample skyline · Up to 12 stops. Gaps are free time. Visibility is uncertain. The log uses the simulated time.";color:view.muted}
                 Flow {
                     Layout.fillWidth:true;spacing:8;visible:!view.field&&!!view.stop;enabled:!view.busy&&view.ids.length>0
                     B {text:"Add to My Night";onClicked:view.submit("add")}
                     B {text:"Save offline";onClicked:view.submit("guide")}
-                    B {text:"Start Field Mode";active:true;onClicked:view.startField()}
+                    B {text:"Start Field Mode";enabled:view.available.length>0;active:true;onClicked:view.startField()}
                 }
                 TextField {
                     id:notes;visible:view.field&&!view.complete;Layout.fillWidth:true
@@ -278,10 +319,10 @@ FocusScope {
                 }
                 Flow {
                     visible:view.field&&!view.complete;Layout.fillWidth:true;spacing:8;enabled:!view.busy
-                    B {text:"I saw it";active:true;enabled:!view.outcomes[view.current];onClicked:view.record("Seen")}
-                    B {text:"Couldn’t see it";enabled:!view.outcomes[view.current];onClicked:view.record("Missed")}
+                    B {text:"I saw it";active:true;enabled:!view.outcomes[view.current]&&!view.waiting&&!view.stale;onClicked:view.record("Seen")}
+                    B {text:"Couldn’t see it";enabled:!view.outcomes[view.current]&&!view.waiting&&!view.stale;onClicked:view.record("Missed")}
                     B {text:"Skip";onClicked:{view.notice="Skipped · no log entry.";view.selectStop(view.nextIndex)}}
-                    B {text:view.paused?"Resume":"Pause";onClicked:view.paused=!view.paused}
+                    B {visible:view.sampleMode;text:view.paused?"Resume":"Pause";onClicked:view.paused=!view.paused}
                     B {text:view.voice?"Mute voice":"Enable voice";active:view.voice;onClicked:view.voice=!view.voice}
                 }
             }
