@@ -1,16 +1,16 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.1.17 · Plan My Night and Field Mode](docs/screenshots/0.1.17/omanova-0.1.17.webp)
+![OMANOVA 0.2.0 · Mission Control and Horizon View](docs/screenshots/0.2.0/omanova-0.2.0.webp)
 
-*Release artwork. [Sample screenshots](docs/SCREENSHOTS-0.1.17.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Sample screenshots](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.1.17** adds Plan My Night and full-screen Field Mode. It includes all changes since the last public release, 0.1.15. [Release notes](docs/RELEASE-0.1.17.md) · [Changelog](CHANGELOG.md)
+> **Version 0.2.0** introduces the Mission Control redesign and an interactive Horizon View. Open Tonight → Local sky to explore a predicted pass, or press Ctrl+K for All tools. [Release notes](docs/RELEASE-0.2.0.md) · [Changelog](CHANGELOG.md)
 
-Open **Plan → My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
+Open **My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
 
 Optional spoken directions are off by default and require local `flite` and `pw-play` commands. To practise with sample data and a 10× clock, run `./preview-session` after setup. [Practice guide](docs/SESSION-PREVIEW.md)
 
@@ -18,7 +18,7 @@ Optional spoken directions are off by default and require local `flite` and `pw-
 
 ## Mission Control live wallpaper
 
-Open **Settings → Appearance → Mission Control wallpaper**. **Set up Mission
+Open **Settings → Mission Control wallpaper**. **Set up Mission
 Control** builds the optional component for your user. Then choose **Turn
 wallpaper on**. **Start at login** is a separate opt-in and the wallpaper
 starts on the primary monitor. Choose **Turn wallpaper off** to restore your
@@ -45,15 +45,18 @@ Alternatively, run `./install-mission-control` from the release checkout,
 then reopen the Observatory. The standard OMANOVA installer leaves this
 component optional. [Setup details and limits](docs/RELEASE-0.1.7.md).
 
-## Navigation, Overview and runtime status (0.1.4)
+## Navigation and runtime status
 
-The integrated Observatory groups
-all 29 views into Tonight, Sky, Satellites & launches, Plan, Log and Settings.
+Use the sidebar to move between tools. Select the logo to collapse it or
+press **Ctrl+K** for All tools. Open **Horizon View** to explore calculated
+positions against an illustrated landscape. Choose **Live**, **Explore** or
+**Follow** and use the time slider to inspect a predicted pass.
+
 Page keys are stable; existing event and IPC numeric references remain adapters.
 A narrow window uses a page selector rather than squeezing every tab into view.
 
 **Ctrl+F** opens Sky Finder and selects the search text. **Ctrl+1** through
-**Ctrl+6** open the first page in each section, left to right. Tab moves focus
+**Ctrl+6** open Tonight, Sky Atlas, Live Orbit, My Night, Log and Settings respectively. Tab moves focus
 between controls. Sky Finder can show saved windows during recalculation when
 the night, site, horizon, terrain, equipment profile and catalogue match.
 It discards results that are two hours old or future-dated.
@@ -204,7 +207,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.1.17 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.2.0 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```
@@ -307,7 +310,7 @@ preferences and observing logs remain available.
 ## Remove
 
 If you set up Mission Control, first turn off the wallpaper and clear
-**Start at login** under **Settings → Appearance → Mission Control wallpaper**.
+**Start at login** under **Settings → Mission Control wallpaper**.
 Confirm both are off. This also applies when restoring an older version
 without wallpaper controls. From your Omarchy desktop terminal, you can
 do both in one step:
@@ -575,11 +578,11 @@ Clouds, obstructions and sky brightness can change what you see.
 
 ## Seeing and transparency
 
-**Tonight → Conditions → Seeing & transparency** shows the next 24 forecast hours when weather downloads are enabled and the forecast is current. The seeing indicator uses surface and upper-air winds as a rough proxy for turbulence. The transparency indicator uses cloud, humidity, surface visibility and precipitation. Neither changes the station-pass verdict.
+**Conditions → Show atmospheric details** shows the next 24 forecast hours when weather downloads are enabled and the forecast is current. The seeing indicator uses surface and upper-air winds as a rough proxy for turbulence. The transparency indicator uses cloud, humidity, surface visibility and precipitation. Neither changes the station-pass verdict.
 
 ## Sky Finder observing instruments
 
-Open **Sky → Sky Finder → Observing instruments**. The catalogue includes
+Open **Sky Atlas → Sky Finder → Observing instruments**. The catalogue includes
 109 Messier targets and five landmarks, with local observing windows,
 horizon checks and direct saving to My Night. [OpenNGC data credits](observatory/field/OPENNGC.md)
 
@@ -644,7 +647,7 @@ when Stellarium is running with its Remote Control plugin enabled. The handoff
 sends the object identifier and centring command. Your location and clock
 settings are never included. [Stellarium Remote Control](https://stellarium.org/doc/head/remoteControlApi.html)
 
-**Sky → Planets → Jupiter’s moons** lists approximate Galilean moon and shadow
+**Astronomy → Planets → Jupiter’s moons** lists approximate Galilean moon and shadow
 transits over three days using the pinned PyMeeus library and the existing
 local JPL ephemeris. The local filter uses twilight or darker (Sun below −12°),
 Jupiter at least 20° up and your saved horizon. Shadow times are approximate
@@ -1266,8 +1269,8 @@ not cover these additions; any marketplace update needs a separate request.
 
 ## Final sky tools (0.1.4)
 
-Under **Sky**, open **Star Chart** or **Polar Alignment**. Under
-**Satellites & launches**, open **Live Orbit** or **Station Transits**.
+Under **Sky Atlas**, open **Star Chart** or **Polar Alignment**. Under
+**Orbit**, open **Live Orbit** or **Transits**.
 Choose Active location, Trip Home or Trip destination; use Trip Planner to
 set destinations and manual/terrain horizons. Nothing changes your active
 location merely by inspecting a destination. No new downloads or alerts.
@@ -1394,7 +1397,7 @@ worker service still needs review.
 
 ### Live satellites
 
-Open Sky → Star Chart and switch **Live satellites · Off**
+Open Sky Atlas → Star Chart and switch **Live satellites · Off**
 to **On**. It uses current time, recalculating every five seconds while the chart
 is open. Switch between **Potentially visible only** and **All above horizon**.
 Tap a diamond for true bearing/elevation, slant range in your preferred units,
@@ -1420,7 +1423,7 @@ upgrade or synthetic observation is written into the real user data.
 
 ### My Night and timing charts (local development)
 
-Open **Plan → My Night**, or choose **Add to My Night** on Tonight, Events or
+Open **My Night**, or choose **Add to My Night** on Tonight, Events or
 Sky Finder. Choose your active location, Trip Home or Trip destination and a
 local date, then press **Set night**. One saved list holds up to 24 picks.
 Catalogue targets recalculate for the chosen place and night. Timed events

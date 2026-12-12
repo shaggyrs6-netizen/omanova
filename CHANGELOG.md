@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — Mission Control and Horizon View
+
+- Redesign the Observatory and compact panel, add 360° Horizon View, and connect Tonight, Sky Atlas and Orbit.
+- Add hourly conditions, Moon phase cards, planet timelines, eclipse diagrams and clearer navigation for launches, observing, trips and settings.
+- Fix the Destination Sites freeze, pass slider position and initial Home horizon selection.
+- [Release notes](docs/RELEASE-0.2.0.md) · [Screenshots](docs/SCREENSHOTS-0.2.0.md)
+
 ## 0.1.17 — Plan My Night and Field Mode
 
 - Build an itinerary for a chosen time, observing site and equipment. Review the skyline, save offline or add selected stops to My Night.
