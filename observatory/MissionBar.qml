@@ -25,12 +25,23 @@ Rectangle {
         ToolTip.text: text
         Accessible.name: text
         Accessible.description: chosen ? "Selected" : ""
+        Accessible.selected:chosen
+        onVisualFocusChanged: if (visualFocus) {
+            if (y<railScroll.contentY) railScroll.contentY=y
+            else if (y+height>railScroll.contentY+railScroll.height)
+                railScroll.contentY=y+height-railScroll.height
+        }
         background: Rectangle {
             radius: 8
             color: button.chosen ? (App.Palette.themed ? App.Palette.button : "#12313e") :
                 button.hovered ? App.Palette.hover : "transparent"
             border.color: button.visualFocus ? bar.host.accent : "transparent"
             border.width: 2
+            Rectangle {
+                visible:button.chosen
+                anchors.verticalCenter:parent.verticalCenter
+                width:3;height:20;radius:2;color:bar.host.accent
+            }
         }
         contentItem: Row {
             spacing: 10
@@ -59,8 +70,8 @@ Rectangle {
     Button {
         id: brand
         height: 72; width: parent.width
-        Accessible.name: bar.compact ? "Expand navigation" : "Collapse navigation"
-        onClicked: bar.folded = !bar.folded
+        Accessible.name:bar.host.width<940 ? "All tools" : bar.compact ? "Expand navigation" : "Collapse navigation"
+        onClicked: {if(bar.host.width<940)tools.open();else bar.folded = !bar.folded}
         background: Rectangle { color: parent.visualFocus || parent.hovered ? App.Palette.hover : "transparent" }
         contentItem: Row {
             leftPadding: 8; spacing: 7
@@ -70,6 +81,7 @@ Rectangle {
         }
     }
     Flickable {
+        id:railScroll
         anchors { top: brand.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: 7 }
         clip: true
         contentHeight: list.height
@@ -88,7 +100,7 @@ Rectangle {
                     enabled: !!key
                     visible: !Nav.page(key)?.extended || bar.host.extendedPages
                     text: key ? modelData[1] : ""; glyph: modelData[2]
-                    chosen: bar.panorama ? key === "panorama" : (key==="moon" && bar.host.astronomy) || (key==="star-chart" && bar.host.atlas) || (key==="orbit" && bar.host.tracking) || bar.host.pageId === key
+                    chosen: bar.panorama ? key === "panorama" : (key==="moon" && bar.host.astronomy) || (key==="star-chart" && bar.host.atlas) || (key==="following" && bar.host.missions) || (key==="orbit" && bar.host.tracking) || bar.host.pageId === key
                     onClicked: bar.choose(key)
                     Text { visible: !parent.key && !bar.compact; x: 13; anchors.verticalCenter: parent.verticalCenter; text:"OBSERVING"; font.letterSpacing: 1.5; font.pixelSize: 11; color: bar.host.muted }
                 }
@@ -99,6 +111,7 @@ Rectangle {
             Entry { text: "Settings"; glyph: "settings"; chosen: bar.host.pageId === "settings"; visible: bar.host.extendedPages; onClicked: bar.choose("settings") }
         }
     }
+    function openTools() { tools.open() }
     Popup {
         id: tools
         x: bar.width; y: 8
@@ -115,7 +128,7 @@ Rectangle {
                     Column {
                         required property var modelData
                         width: tools.availableWidth
-                        Text { padding: 10; text: parent.modelData.label; color: bar.host.accent; font.bold: true }
+                        Text { padding: 10; text: parent.modelData.label;Accessible.role:Accessible.Heading; color: bar.host.accent; font.bold: true }
                         Flow {
                             width: parent.width; spacing: 6
                             Repeater {

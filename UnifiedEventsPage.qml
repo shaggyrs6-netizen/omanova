@@ -20,7 +20,6 @@ ColumnLayout {
         && (horizon.currentIndex === 2 || Date.parse(row.start) <= sky.now + (horizon.currentIndex === 0 ? 1 : 7)*86400000)
         && (!localOnly.checked || row.visibility === "possible"))
     component Copy: Text { Layout.fillWidth: true; Layout.leftMargin: 22; Layout.rightMargin: 22; wrapMode: Text.Wrap; textFormat: Text.PlainText; color: App.Palette.ink; font.pixelSize: 15 }
-    App.PageHeader {Layout.topMargin:22;Layout.leftMargin:22;Layout.rightMargin:22;eyebrow:"SATELLITES & LAUNCHES";title:qsTr("Events")}
     Copy { text: qsTr("Local viewing windows across the Observatory. Unconfirmed launches and stale geometry remain inspectable. Times use your system time zone."); color: App.Palette.muted }
     Flow {
         Layout.fillWidth: true; Layout.leftMargin: 22; Layout.rightMargin: 22; spacing: 8
@@ -52,11 +51,12 @@ ColumnLayout {
     Copy { visible: (page.sky.planning?.issues || []).length > 0; text: (page.sky.planning?.issues || []).join(" · "); color: App.Palette.warning }
     Copy { visible: !page.stationDetail && !page.rows.length; text: qsTr("No events in this selection. Try a longer range or another type.") }
     App.ToolBrowser {
-        heading:qsTr("Observing timeline")
+        mission:true;symbol:"event"
+        heading:qsTr("Timeline")
         entries:page.stationDetail ? [] : page.rows.slice(0,100)
         subtitle:row => Qt.formatDateTime(new Date(row.start),"ddd d MMM · HH:mm") + " · " +
             (row.visibility==="stale"?qsTr("Stale"):row.kind==="launch"?qsTr("Unconfirmed"):row.kind)
-        detail: OpportunityCard { required property var modelData; event: modelData; sky: page.sky; canAddToNight:page.canAddToNight; onAddToNight:key=>page.addToNight(key); onInspect: selected => page.inspect(selected); onRecordObservation:selected => page.recordObservation(selected) }
+        detail: OpportunityCard { timeline:true;required property var modelData; event: modelData; sky: page.sky; canAddToNight:page.canAddToNight; onAddToNight:key=>page.addToNight(key); onInspect: selected => page.inspect(selected); onRecordObservation:selected => page.recordObservation(selected) }
     }
     Copy { visible: !page.stationDetail && page.rows.length > 100; text: qsTr("Showing the first 100 events. Filter by type to narrow the list.") }
     EventComponents.EventsPage {

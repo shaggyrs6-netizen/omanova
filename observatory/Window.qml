@@ -43,14 +43,14 @@ ShellRoot {
             title: qsTr("OMANOVA · Compact panel preview")
             color: App.Palette.background
             implicitWidth: 610
-            implicitHeight: 490
+            implicitHeight: 440
             minimumSize: Qt.size(360, 360)
             onVisibleChanged: if (!visible) shell.compactOpen = false
             Shortcut { sequence: "Escape"; onActivated: shell.compactOpen = false }
             Core.SkyPanel {
                 id: compact
                 anchors.fill: parent
-                anchors.margins: 16
+                anchors.margins: 0
                 sky: shell.stateModel
             }
             IpcHandler {
@@ -69,6 +69,11 @@ ShellRoot {
         implicitHeight: 760
         minimumSize: Qt.size(360, 400)
         onVisibleChanged: if (!visible) Qt.quit()
+        Shortcut {
+            sequence:"Ctrl+K"
+            enabled:!shell.compactOpen && !sessionLoader.active
+            onActivated:rail.openTools()
+        }
         Shortcut {
             sequence: "Ctrl+F"
             enabled: ui.extendedPages && !shell.compactOpen && !sessionLoader.active
@@ -139,11 +144,13 @@ ShellRoot {
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
-            readonly property bool atlas: ["star-chart","sky-finder","sky-view"].includes(pageId)
-            readonly property var astronomyPages: ["moon","planets","comets","meteors","eclipses"]
+            readonly property bool atlas: ["star-chart","sky-finder","sky-view","polar"].includes(pageId)
+            readonly property var astronomyPages: ["moon","planets","comets","meteors","eclipses","aurora"]
             readonly property bool astronomy: astronomyPages.includes(pageId)
-            readonly property bool tracking: ["orbit","live-orbit"].includes(pageId)
-            readonly property var shortcuts: astronomy ? astronomyPages : pageId==="conditions" ? ["overview","conditions"] : atlas ? ["star-chart","sky-finder","sky-view"] : ["orbit","live-orbit","transits"]
+            readonly property bool tracking: ["orbit","live-orbit","transits","watchlist"].includes(pageId)
+            readonly property var shortcuts: Navigation.strip(pageId,extendedPages)
+            readonly property var remaining: sectionPages.filter(p=>!shortcuts.includes(p.id))
+            readonly property bool missions: ["following","trains","plumes"].includes(pageId)
             readonly property bool showingPlanets: pageId === "planets"
             readonly property bool ownScroll: ["planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
@@ -350,7 +357,7 @@ ShellRoot {
                     else if (key === "panorama") ui.showHorizon()
                     else {
                         ui.navigate(key)
-                        if (key === "trips" && tripsLoader.item) tripsLoader.item.tab = 1
+                        if (key === "trips" && tripsLoader.item) tripsLoader.item.showHorizon()
                     }
                 }
             }
@@ -366,11 +373,12 @@ ShellRoot {
                     spacing: 8
                     Copy {
                         id: missionTitle
-                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        Accessible.role:Accessible.Heading
+                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
-                        Layout.maximumWidth: Math.max(ui.astronomy || ui.pageId==="conditions" ? 196 : 140,ui.width-690)
+                        Layout.maximumWidth: Math.max(ui.pageId==="overview" ? 140 : 242,ui.width-690)
                         TextMetrics { id:titleMetrics; font:missionTitle.font; text:missionTitle.text }
                         Layout.minimumWidth: 0
                         maximumLineCount: 1; elide: Text.ElideRight
@@ -417,28 +425,28 @@ ShellRoot {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: streamlined ? 22 : ui.gutter; Layout.rightMargin: Layout.leftMargin
+                    Layout.leftMargin: 22; Layout.rightMargin: Layout.leftMargin
                     visible: ui.pageId !== "overview"
-                    readonly property bool streamlined: ui.atlas || ui.tracking || ui.astronomy || ui.pageId==="conditions"
-                    readonly property int threshold:ui.astronomy?665:640
+                    readonly property bool useMenu: width < threshold && ui.sectionPages.length>1
+                    readonly property int threshold:ui.astronomy || ui.sectionId==="plan" ? 790 : ui.sectionId==="settings" || ui.sectionId==="tonight" ? 420 : 710
                     id: sectionBar
-                    Layout.topMargin: streamlined ? 0 : 6
-                    Layout.bottomMargin: streamlined ? 12 : 10
+                    Layout.topMargin: 0
+                    Layout.bottomMargin: 12
                     RowLayout {
-                        visible: sectionBar.streamlined && sectionBar.width >= sectionBar.threshold
+                        visible: !sectionBar.useMenu
                         Layout.fillWidth: true
                         spacing: 7
                         Repeater {
-                            model: ui.shortcuts.filter(key=>ui.sectionPages.some(p=>p.id===key))
+                            model: ui.shortcuts.length>1 ? ui.shortcuts : []
                             App.MissionAction {
                                 required property string modelData
-                                text: modelData==="meteors" ? "Meteors" : modelData==="overview" ? "Tonight" : modelData==="orbit" ? "Pass tracks" : Navigation.page(modelData).label
+                                text: Navigation.shortLabel(modelData)
                                 selected: ui.pageId===modelData
-                                onClicked: ui.navigate(modelData)
+                                onClicked: { ui.navigate(modelData); if (modelData==="trips" && tripsLoader.item) tripsLoader.item.tab=0 }
                             }
                         }
                         App.MissionAction {
-                            visible:ui.pageId!=="conditions"
+                            visible:ui.remaining.length>0
                             text: ui.atlas || ui.astronomy ? "More sky  ▾" : "More tools  ▾"
                             onClicked: extraPages.open()
                             Menu {
@@ -447,7 +455,7 @@ ShellRoot {
                                 width:222
                                 background:Rectangle {color:App.Palette.surface;radius:9;border.color:ui.line}
                                 Repeater {
-                                    model:ui.sectionPages.filter(p=>!ui.shortcuts.includes(p.id))
+                                    model:ui.remaining
                                     MenuItem {
                                         required property var modelData
                                         text:modelData.label
@@ -461,24 +469,9 @@ ShellRoot {
                         }
                         Item {Layout.fillWidth:true}
                     }
-                    Flow {
-                        visible: !sectionBar.streamlined && ui.width >= 720
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Repeater {
-                            model: ui.sectionPages
-                            App.ActionButton {
-                                required property var modelData
-                                text: (ui.pageId === modelData.id ? "• " : "") + modelData.label
-                                Accessible.description: ui.pageId === modelData.id ? "Current page" : "Open page"
-                                onClicked: ui.navigate(modelData.id)
-                                background: Rectangle { radius: 6; color: ui.pageId === parent.modelData.id ? App.Palette.button : "transparent"; border.width: parent.visualFocus ? 3 : 1; border.color: parent.visualFocus ? ui.accent : ui.pageId === parent.modelData.id ? ui.line : "transparent" }
-                            }
-                        }
-                    }
                     ComboBox {
                         id: pageChoice
-                        visible: sectionBar.streamlined ? sectionBar.width < sectionBar.threshold : ui.width < 720
+                        visible: sectionBar.useMenu
                         Layout.fillWidth: true
                         Layout.minimumWidth: 100
                         implicitHeight: 42
@@ -492,6 +485,11 @@ ShellRoot {
                         palette.window: App.Palette.surface; palette.windowText: App.Palette.ink
                         palette.highlight: App.Palette.hover; palette.highlightedText: App.Palette.ink
                         background: Rectangle {radius:6;color:App.Palette.button;border.width:pageChoice.activeFocus?3:1;border.color:pageChoice.activeFocus?ui.accent:App.Palette.border}
+                    }
+                    App.ActionButton {
+                        visible:shell.designTrial && ui.pageId==="settings" && sectionBar.width>580
+                        text:"Compact preview"
+                        onClicked:shell.compactOpen=true
                     }
                     App.ActionButton {
                         id: displayChoice

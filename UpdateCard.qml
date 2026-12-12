@@ -24,13 +24,13 @@ Rectangle {
  }
  ColumnLayout {id:body;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:16;spacing:10
   Copy {text:"OMANOVA updates";font.pixelSize:21;font.bold:true}
-  Copy {text:"Installed "+(root.sky.installedRuntime?.version||root.sky.data?.runtime?.version||"unknown")+" · checks published stable GitHub releases only. No automatic checks or installs.";color:App.Palette.muted}
+  Copy {text:(root.sky.fixture?"Sample build ":"Installed ")+(root.sky.installedRuntime?.version||root.sky.data?.runtime?.version||"unknown")+" · checks published stable GitHub releases only. No automatic checks or installs.";color:App.Palette.muted}
   Copy {text:root.result?.message||"Ready to check for updates.";color:root.result?.status==="error"||root.result?.status==="recovery"?App.Palette.warning:App.Palette.ink}
   Flow {Layout.fillWidth:true;spacing:8
    Action {text:job.running&&root.action==="check"?"Checking…":"Check for updates";onClicked:{root.accepted=false;root.run("check")}}
    Action {visible:!!root.result?.url;text:"Release notes on GitHub";onClicked:if(/^https:\/\/github.com\/shaggyrs6-netizen\/omanova\/releases\/tag\/v[0-9.]+$/.test(root.result.url))Qt.openUrlExternally(root.result.url)}
   }
-  Copy {visible:!!root.result?.version;text:"Latest release: "+(root.result?.version||"");font.bold:true}
+  Copy {visible:!!root.result?.version;text:(root.sky.fixture?"Simulated release · ":"Latest release · ")+(root.result?.version||"");font.bold:true}
   Action {visible:!!root.result?.notes;text:root.notesOpen?"Hide release notes":"Show release notes";onClicked:root.notesOpen=!root.notesOpen}
   Copy {visible:root.notesOpen&&!!root.result?.notes;text:root.result?.notes||"";color:App.Palette.muted}
   Copy {visible:root.result?.status==="available"&&!!root.result?.canInstall;text:"Installation downloads and verifies the release, prepares its runtime/widget and restarts an active worker. Saved data and login startup are preserved. Previous files are kept for recovery. Save all forms first; close and reopen Observatory after success, then reload the shell to refresh the bar.";color:App.Palette.muted}

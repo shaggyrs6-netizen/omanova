@@ -16,6 +16,7 @@ Item {
     property string requestedMode:"sample"
     property bool onlyFavourites:false
     property bool showPreferences:false
+    property bool simulationOpen:false
     property bool historyOnly:false
     readonly property string base:Quickshell.env("OMANOVA_FOLLOW_ROOT")
     readonly property string runtime:Quickshell.env("OMANOVA_FOLLOW_RUNTIME")
@@ -59,8 +60,7 @@ Item {
                 ColumnLayout {
                 width:scroll.availableWidth;spacing:10
                 ColumnLayout {
-                    Layout.fillWidth:true;Layout.margins:22;spacing:8
-                    App.PageHeader {eyebrow:"SATELLITES & LAUNCHES";title:qsTr("Launch Following")}
+                    Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22;spacing:8
                     Copy {text:qsTr("Favourite missions and follow schedule changes or webcasts. These alerts do not mean a launch is visible from your location.");color:App.Palette.muted}
                     Flow {
                         Layout.fillWidth:true;spacing:8
@@ -72,7 +72,16 @@ Item {
                         Toggle {text:qsTr("Favourites only");checked:root.onlyFavourites;onClicked:root.onlyFavourites=checked}
                         Copy {width:100;text:(root.dataSet?.prefs?.favourites?.length||0)+" / 5 followed";color:App.Palette.muted}
                     }
-                    Action {text:root.showPreferences?qsTr("Hide download and alert settings"):qsTr("Download and alert settings");onClicked:root.showPreferences=!root.showPreferences}
+                    Flow {
+                        Layout.fillWidth:true;spacing:8
+                        App.MissionAction {
+                            text:root.historyOnly?"Back to launches":"Change history ("+(root.dataSet?.history?.length||0)+")"
+                            selected:root.historyOnly
+                            onClicked:{root.historyOnly=!root.historyOnly;scroll.contentItem.contentY=0}
+                        }
+                        App.MissionAction {visible:root.mode==="sample";text:"Simulate changes";selected:root.simulationOpen;onClicked:root.simulationOpen=!root.simulationOpen}
+                        App.MissionAction {selected:root.showPreferences;text:root.showPreferences?qsTr("Hide download and alert settings"):qsTr("Download and alert settings");onClicked:root.showPreferences=!root.showPreferences}
+                    }
                     Flow {visible:root.showPreferences;
                         Layout.fillWidth:true;spacing:12
                         Toggle {text:qsTr("Allow live launch downloads");enabled:root.mode==="live"&&!!root.dataSet&&!helper.running;checked:root.dataSet?.prefs?.downloads===true;onClicked:root.preference("downloads",checked)}
@@ -80,10 +89,9 @@ Item {
                         Toggle {text:qsTr("Delay / schedule changes");checked:root.dataSet?.prefs?.delayAlerts===true;onClicked:root.preference("delayAlerts",checked)}
                         Toggle {text:qsTr("Hold / explicit scrub or cancellation");checked:root.dataSet?.prefs?.statusAlerts===true;onClicked:root.preference("statusAlerts",checked)}
                     }
-                    Action {text:root.historyOnly?qsTr("Back to launches"):qsTr("Change history (%1)").arg(root.dataSet?.history?.length||0);onClicked:{root.historyOnly=!root.historyOnly;scroll.contentItem.contentY=0}}
-                    Copy {text:root.mode==="sample"?qsTr("SIMULATED MISSIONS. Favourite the Falcon 9 sample, opt into alerts, then try a change below. Webcast is a labelled sample link."):qsTr("Launch Library 2: upcoming data cached for 15 minutes; individual favourites checked at most hourly. Nine requests/hour maximum for launch following; other apps share the provider limit. Checks and alerts run while this window is open. The first fresh check after re-enabling alerts establishes a baseline.");color:App.Palette.warning}
+                    Copy {visible:root.mode!=="sample"||root.simulationOpen;text:root.mode==="sample"?qsTr("SIMULATED MISSIONS. Favourite the Falcon 9 sample, opt into alerts, then try a change below. Webcast is a labelled sample link."):qsTr("Launch Library 2: upcoming data cached for 15 minutes; individual favourites checked at most hourly. Nine requests/hour maximum for launch following; other apps share the provider limit. Checks and alerts run while this window is open. The first fresh check after re-enabling alerts establishes a baseline.");color:App.Palette.warning}
                     Flow {
-                        Layout.fillWidth:true;spacing:8;visible:root.mode==="sample"
+                        Layout.fillWidth:true;spacing:8;visible:root.mode==="sample"&&root.simulationOpen
                         Repeater {
                             model:[{label:"Original schedule",value:"original"},{label:"Delay 40 minutes",value:"delay"},{label:"Hold",value:"hold"},{label:"Explicit scrub",value:"scrub"},{label:"Cancellation",value:"cancel"},{label:"Date only",value:"coarse"},{label:"Missing from feed",value:"missing"},{label:"Provider outage",value:"outage"}]
                             Action {required property var modelData;text:modelData.label;enabled:!helper.running;onClicked:root.request("simulate",{scenario:modelData.value})}
@@ -102,9 +110,10 @@ Item {
                     Layout.fillWidth:true;spacing:14
                         Copy {Layout.margins:20;visible:root.rows.length===0;text:root.mode==="live"&&!root.dataSet?.rows?.length?qsTr("Enable downloads and check the schedule. No observing location is requested."):qsTr("No matching launches. Favourites removed from the feed remain inspectable.")}
                         App.ToolBrowser {
+            mission:true;symbol:"rocket_launch"
                             heading:qsTr("Launch schedule");entries:root.historyOnly?[]:root.rows
                             subtitle:row=>row.timeLabel
-                            detail:App.ViewPanel {appearance:"mission";
+                            detail:App.MissionPanel {
                                 required property var modelData
                                 Layout.fillWidth:true;Layout.minimumWidth:0
                                 implicitHeight:card.implicitHeight+28;border.color:modelData.favourite?App.Palette.accent:App.Palette.line
@@ -112,8 +121,8 @@ Item {
                                     id:card;anchors.fill:parent;anchors.margins:14;spacing:8
                                     RowLayout {
                                         Layout.fillWidth:true
-                                        Heading {text:parent.parent.parent.modelData.name}
-                                        Action {text:modelData.favourite?qsTr("★ Following · remove"):qsTr("☆ Favourite");enabled:!helper.running&&(modelData.favourite||(root.dataSet?.prefs?.favourites?.length||0)<5);onClicked:root.request("favourite",{id:modelData.id,on:!modelData.favourite})}
+                                        App.MissionHeading {symbol:"rocket_launch";label:"Mission";title:parent.parent.parent.modelData.name}
+                                        App.MissionAction {primary:!modelData.favourite;text:modelData.favourite?qsTr("★ Following · remove"):qsTr("☆ Favourite");enabled:!helper.running&&(modelData.favourite||(root.dataSet?.prefs?.favourites?.length||0)<5);onClicked:root.request("favourite",{id:modelData.id,on:!modelData.favourite})}
                                     }
                                     Copy {text:modelData.provider+" · "+modelData.site;color:App.Palette.muted}
                                     Copy {text:modelData.timeLabel;font.bold:true}
@@ -128,13 +137,13 @@ Item {
                                 }
                             }
                         }
-                        Heading {Layout.margins:20;text:qsTr("Change and alert history")}
-                        Copy {Layout.leftMargin:20;Layout.rightMargin:20;visible:!(root.dataSet?.history?.length);text:qsTr("No changes recorded yet. Adding a favourite establishes a baseline without sending an alert.");color:App.Palette.muted}
+                        Heading {visible:root.historyOnly;Layout.margins:20;text:qsTr("Change and alert history")}
+                        Copy {Layout.leftMargin:20;Layout.rightMargin:20;visible:root.historyOnly && !(root.dataSet?.history?.length);text:qsTr("No changes recorded yet. Adding a favourite establishes a baseline without sending an alert.");color:App.Palette.muted}
                         Repeater {
-                            model:root.dataSet?.history||[]
+                            model:root.historyOnly ? root.dataSet?.history||[] : []
                             Copy {required property var modelData;Layout.leftMargin:20;Layout.rightMargin:20;text:root.when(modelData.at)+" · "+modelData.name+"\n"+modelData.messages.join("\n")+"\n"+modelData.delivery}
                         }
-                        Copy {Layout.margins:20;text:qsTr("A time shift is not proof of a scrub. Holds are labelled separately; a scrub/cancellation must be explicit in the source status. Missing entries, provider errors and stale monitoring gaps do not generate scrub alerts. Monitoring stops when the Observatory closes. Launch schedule alerts have their own opt-in and are separate from local viewing alerts.");color:App.Palette.muted}
+                        Copy {visible:root.historyOnly;Layout.margins:20;text:qsTr("A time shift is not proof of a scrub. Holds are labelled separately; a scrub/cancellation must be explicit in the source status. Missing entries, provider errors and stale monitoring gaps do not generate scrub alerts. Monitoring stops when the Observatory closes. Launch schedule alerts have their own opt-in and are separate from local viewing alerts.");color:App.Palette.muted}
                     }
                 }
             }

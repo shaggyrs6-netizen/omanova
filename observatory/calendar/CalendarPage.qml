@@ -63,12 +63,12 @@ Item {
                 id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth
                 ColumnLayout {
                     width:scroll.availableWidth;spacing:14
-                    App.PageHeader {Layout.leftMargin:18;Layout.topMargin:16;eyebrow:"PLAN";title:"Calendar Export"}
                     GridLayout {
-                        Layout.fillWidth:true;Layout.leftMargin:16;Layout.rightMargin:16
-                        columns:width>=930?2:1;rowSpacing:10;columnSpacing:12
+                        Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+                        columns:width>=830?2:1;rowSpacing:10;columnSpacing:12
                     App.InstrumentCard {
-                        Layout.fillWidth:true;Layout.preferredWidth:425;Layout.minimumWidth:0;spacing:10
+                        Layout.fillWidth:true;Layout.preferredWidth:440;Layout.minimumWidth:0;spacing:10
+                        App.MissionHeading {symbol:"event";label:"Local export";title:"Calendar file"}
                         Copy {text:"Choose events and save an iCalendar (.ics) file. Import it into your calendar yourself. Nothing is sent to a calendar account.";color:App.Palette.muted}
                         Flow {
                             Layout.fillWidth:true;spacing:10
@@ -111,7 +111,7 @@ Item {
                             Layout.fillWidth:true;spacing:10
                             Action {text:"Select shown · max 50";enabled:!!root.dataSet&&!helper.running;onClicked:root.selected=root.rows.filter(r=>root.selectable(r)).slice(0,50).map(r=>r.id)}
                             Action {text:"Clear selection";enabled:!helper.running;onClicked:root.selected=[]}
-                            Action {text:"Export selected ("+root.selected.length+")";enabled:root.selected.length>0&&!helper.running;onClicked:root.request("export")}
+                            App.MissionAction {primary:true;text:"Export selected ("+root.selected.length+")";enabled:root.selected.length>0&&!helper.running;onClicked:root.request("export")}
                         }
                         Copy {text:root.rows.length+" shown · "+(root.dataSet?.total||0)+" available · "+root.selected.length+" selected (including hidden by display filters)";color:App.Palette.accent}
                         Copy {visible:!!root.result;text:root.result;color:App.Palette.warning}
@@ -127,7 +127,7 @@ Item {
                         Copy {text:"One-off snapshot: times, weather and visibility can change. Exports do not update or cancel themselves. Re-import may create duplicates depending on your calendar. Use a separate test calendar for the simulated examples.";color:App.Palette.muted}
                     }
                     ColumnLayout {
-                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:620;Layout.alignment:Qt.AlignTop
+                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:490;Layout.alignment:Qt.AlignTop
                         Copy {text:root.rows.length+" events";font.pixelSize:19;font.bold:true}
                     GridLayout {
                         Layout.fillWidth:true;Layout.minimumWidth:0

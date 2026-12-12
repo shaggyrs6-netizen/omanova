@@ -63,9 +63,8 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: 22
+        Layout.leftMargin:22;Layout.rightMargin:22
         spacing: 8
-        App.PageHeader { eyebrow:"SATELLITES & LAUNCHES"; title:qsTr("Bright satellite watchlist") }
         Copy {
             text: page.catalog?.fixture ? qsTr("Nashville sample location · frozen orbital data")
                 : qsTr("Saved observing location · times on your desktop clock")
@@ -110,11 +109,11 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+            mission:true;symbol:"satellite_alt"
         heading: qsTr("Upcoming passes")
         entries: page.visibleWindows
         subtitle: row => page.stamp(row.start.time,"ddd d MMM · HH:mm")
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             Layout.fillWidth: true
@@ -127,19 +126,22 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 16
                 spacing: 6
-                Copy { text: card.modelData.name; font.pixelSize: 22; font.bold: true }
+                App.MissionHeading {symbol:"satellite_alt";label:"Satellite pass";title:card.modelData.name}
                 Copy {
                     text: qsTr("Look from %1 to %2")
                         .arg(page.stamp(card.modelData.start.time, "ddd d MMM · HH:mm:ss"))
                         .arg(page.stamp(card.modelData.end.time, "HH:mm:ss"))
                     color: App.Palette.accent
                 }
-                Copy { text: qsTr("Start · %1").arg(page.position(card.modelData.start)) }
-                Copy {
-                    text: qsTr("Highest visible point · %1 · %2")
-                        .arg(page.stamp(card.modelData.peak.time, "HH:mm:ss")).arg(page.position(card.modelData.peak))
+                Repeater {
+                    model:[card.modelData.start,card.modelData.peak,card.modelData.end]
+                    App.LookBearing {
+                        required property var modelData
+                        required property int index
+                        label:["Start","Highest point","Finish"][index]+"   ·   "+page.stamp(modelData.time,"HH:mm:ss")
+                        point:({direction:modelData.direction,azimuth:Math.round(modelData.az)%360,altitude:Math.round(modelData.el)})
+                    }
                 }
-                Copy { text: qsTr("Finish · %1").arg(page.position(card.modelData.end)); color: App.Palette.muted }
                 Copy {
                     text: qsTr("NORAD %1 · Elements %2 local")
                         .arg(card.modelData.number).arg(page.stamp(card.modelData.epoch))
@@ -149,7 +151,7 @@ ColumnLayout {
             }
         }
     }
-    Button {
+    App.MissionAction {
         Layout.leftMargin: 22
         Layout.bottomMargin: 18
         visible: !!page.catalog

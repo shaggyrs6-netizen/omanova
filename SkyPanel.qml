@@ -16,24 +16,22 @@ Item {
     readonly property color accent: App.Palette.accent
     readonly property color surface: App.Palette.surface
 
-    component ThemedButton: Button {
-        palette.button: root.surface
-        palette.buttonText: root.ink
-        palette.highlight: root.accent
-    }
+    component ThemedButton: App.MissionAction {}
     component SkyTab: TabButton {
         id: tab
-        implicitHeight: 36
+        Accessible.selected:checked
+        implicitHeight: 40
         contentItem: Text {
             text: tab.text
-            color: tab.checked ? root.ink : App.Palette.muted
+            color: tab.checked ? root.accent : App.Palette.muted
             font.pixelSize: 13
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         background: Rectangle {
-            color: tab.checked ? App.Palette.button : root.surface
+            radius:8; border.width:tab.visualFocus ? 3 : 1
+            color: tab.checked || tab.hovered ? App.Palette.hover : App.Palette.field
             border.color: tab.checked || tab.visualFocus ? root.accent : App.Palette.line
         }
     }
@@ -72,24 +70,30 @@ Item {
         spacing: 10
         RowLayout {
             Layout.fillWidth: true
-            Heading { text: qsTr("OMANOVA Observatory"); color: root.accent }
+            Image {
+                Layout.preferredWidth:32;Layout.preferredHeight:26
+                source:"assets/omanova-logo.svg";fillMode:Image.PreserveAspectFit
+                visible:App.Palette.observingMode==="normal"
+            }
+            Heading { text:"OMANOVA";font.letterSpacing:2;Layout.fillWidth:false;font.pixelSize:17 }
             Copy {
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
                 maximumLineCount: 1
-                text: root.sky.fixture ? "Offline fixture · system time"
+                text: root.sky.fixture ? "Sample · system time"
                      : (root.sky.data && root.sky.data.place ? root.sky.data.place.name + " · system time" : "Setup")
             }
         }
 
         TabBar {
             id: tabs
+            spacing:4
             Layout.fillWidth: true
             background: Rectangle { color: App.Palette.background }
-            SkyTab { text: "Now & Next" }
-            SkyTab { text: "Sky Compass" }
-            SkyTab { text: "Upcoming" }
-            SkyTab { text: "Conditions" }
+            SkyTab { text: root.width<500 ? "Now":"Now & Next" }
+            SkyTab { text: root.width<500 ? "Sky":"Compass" }
+            SkyTab { text: root.width<500 ? "Passes":"Upcoming" }
+            SkyTab { text: root.width<500 ? "Cloud":"Conditions" }
             SkyTab { text: "Settings" }
         }
 
@@ -102,46 +106,54 @@ Item {
                     width: parent.width
                     spacing: 9
                     App.InstrumentCard {
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Heading { text: qsTr("Tonight’s outlook"); color: root.accent }
-                        Copy { text: root.sky.nightOutlook.label; font.bold: true }
-                        Copy { text: root.sky.nightOutlook.detail; color: App.Palette.muted }
-                    }
-                    Heading {
-                        text: root.selected ? root.selected.name + " · Station pass" : qsTr("Station passes")
+                        visible:!!root.selected
+                        spacing:5
+                        RowLayout {
+                            Layout.fillWidth:true
+                            ColumnLayout {
+                                Layout.fillWidth:true
+                                spacing:5
+                                Copy {
+                                    text:root.geometryOnly?"STALE · INSPECT ONLY":root.window?"STATION PASS":"GEOMETRY ONLY"
+                                    color:root.geometryOnly?App.Palette.warning:root.accent
+                                    font.bold:true;font.letterSpacing:1.2;font.pixelSize:12
+                                }
+                                Heading {
+                                    text:(root.selected?.name || "")+(root.window?"   ·   "+root.sky.countdown(root.window.start.time):"")
+                                    font.pixelSize:22
+                                }
+                                Copy {
+                                    text:root.window ? root.local(root.window.start.time)+" – "+Qt.formatDateTime(new Date(root.window.end.time),new Date(root.window.start.time).toDateString()===new Date(root.window.end.time).toDateString()?"HH:mm":"ddd HH:mm")
+                                         :root.geometryOnly?"Viewing guidance unavailable":root.selected?.reason || ""
+                                    color:App.Palette.muted
+                                }
+                                Copy {visible:!!root.window;text:root.window?"Look  "+root.position(root.window.start):"";font.bold:true}
+                                Copy {visible:!!root.window;text:root.window?"Peak  "+root.position(root.window.peak)+" at "+Qt.formatDateTime(new Date(root.window.peak.time),"HH:mm"):""}
+                                Copy {
+                                    visible:!!root.window;text:"Weather · "+(root.window?.conditions?.label || "Unknown")
+                                    color:root.window?.conditions?.label==="Favourable" ? root.accent:App.Palette.warning
+                                }
+                            }
+                            Compass {
+                                visible:root.width>=440
+                                Layout.preferredWidth:162;Layout.preferredHeight:151
+                                instrument:true
+                                points:root.selected?.path || []
+                                marker:root.window?.peak || null
+                                highlightVisibility:!root.geometryOnly
+                            }
+                        }
                     }
                     Copy {
-                        text: root.window ? "Potential viewing window · " + root.sky.countdown(root.window.start.time)
-                             : (root.selected ? "Geometric pass · no usable viewing window"
-                             : (root.sky.data?.place ? qsTr("No station pass to show")
-                             : qsTr("Set a manual location in Settings")))
-                        color: root.accent
-                        font.bold: true
+                        visible:!root.sky.data?.place
+                        text:qsTr("Set a location in Settings to see the local sky.")
                     }
-                    RowLayout {
+                    App.InstrumentCard {
                         Layout.fillWidth: true
-                        visible: root.selected !== null
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Copy {
-                                text: root.window ? "Look " + root.position(root.window.start) + "\nPeak " + root.position(root.window.peak)
-                                      : (root.selected ? root.selected.reason : "")
-                            }
-                            Copy {
-                                visible: root.window !== null
-                                text: root.window ? "Viewing start   " + root.local(root.window.start.time)
-                                    + "\nViewing peak   " + root.local(root.window.peak.time)
-                                    + "\nViewing end    " + root.local(root.window.end.time) : ""
-                            }
-                        }
-                        Compass {
-                            visible: root.width >= 440
-                            Layout.preferredWidth: 152
-                            Layout.preferredHeight: 140
-                            points: visible && root.selected ? root.selected.path : []
-                            highlightVisibility: !root.geometryOnly
-                        }
+                        spacing: 5
+                        Copy {text:"TONIGHT";font.letterSpacing:1.6;font.bold:true;color:root.accent;font.pixelSize:12}
+                        Copy { text: root.sky.nightOutlook.label; font.bold: true;font.pixelSize:17 }
+                        Copy { text: root.sky.nightOutlook.detail; color: App.Palette.muted }
                     }
                     Copy {
                         visible: root.selected !== null
@@ -177,7 +189,8 @@ Item {
                     Heading { text: root.selected ? root.selected.name + " · True north up" : "Sky compass" }
                     Compass {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 220
+                        Layout.preferredHeight: 238
+                        instrument:true;marker:root.window?.peak || null
                         points: root.selected ? root.selected.path : []
                         highlightVisibility: !root.geometryOnly
                     }
@@ -199,7 +212,7 @@ Item {
                     required property var modelData
                     width: ListView.view.width - 12
                     highlighted: root.selected && root.selected.id === modelData.id
-                    background: Rectangle { color: parent.highlighted || parent.hovered ? App.Palette.hover : "transparent" }
+                    background: Rectangle {radius:8;border.color:parent.visualFocus || parent.highlighted ? root.accent : App.Palette.line; color: parent.highlighted || parent.hovered ? App.Palette.hover : App.Palette.field }
                     onClicked: {
                         root.selection = modelData.id
                         tabs.currentIndex = 0
@@ -219,7 +232,10 @@ Item {
             View {
                 ColumnLayout {
                     width: parent.width
-                    Heading { text: root.window ? root.window.conditions.label : "Conditions" }
+                    App.MissionHeading {
+                        symbol:"partly_cloudy_night";label:"Station conditions"
+                        title:root.window ? root.window.conditions.label : "Conditions unavailable"
+                    }
                     Copy { text: root.sky.snapshotStale ? "Data stale · Refresh or check the worker."
                         : root.staleOrbit ? "Orbital elements are too old for a viewing recommendation."
                         : root.window ? root.window.conditions.reason : "Select a pass with a potential viewing window." }

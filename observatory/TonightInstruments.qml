@@ -26,7 +26,7 @@ ColumnLayout {
     signal showHorizon()
     signal plan()
     signal navigate(string key)
-    readonly property int minutes: window ? Math.max(Date.parse(window.start.time)>sky.now?1:0,Math.round((Date.parse(window.start.time)-sky.now)/60000)) : 0
+    readonly property int minutes: window ? Math.max(0,Math.ceil((Date.parse(window.start.time)-sky.now)/60000)) : 0
     readonly property string countdown: !window ? "No station pass" : minutes <= 0 ? "Pass underway" :
         minutes < 60 ? "In "+minutes+" min" : "In "+Math.floor(minutes/60)+"h "+minutes%60+"m"
     readonly property string outlook: !weatherCurrent ? "Forecast uncertain" : window?.conditions?.label || "Visibility uncertain"

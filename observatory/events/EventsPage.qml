@@ -137,7 +137,6 @@ ColumnLayout {
         Layout.margins: page.gutter
         Layout.bottomMargin: 0
         spacing: 8
-        App.PageHeader { visible:!page.embeddedInTimeline; eyebrow:"SATELLITES & LAUNCHES"; title:"Events" }
         Copy {
             text: "Local station passes and worldwide launches"
             color: page.muted
@@ -185,12 +184,12 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+            mission:true;symbol:"event"
         heading: qsTr("Schedule")
         entries: page.rows
         label: row => row.event?.name || row.name
         subtitle: row => row.event ? page.when(row.window?.start.time || row.event.start,false) : page.launchTime(row)
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             readonly property bool launch: page.mode === 2

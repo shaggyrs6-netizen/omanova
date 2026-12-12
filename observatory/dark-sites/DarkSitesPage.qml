@@ -60,9 +60,8 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: 22
+        Layout.leftMargin:22;Layout.rightMargin:22
         spacing: 8
-        App.PageHeader { eyebrow:"PLAN"; title:qsTr("Dark-sky sites") }
         Copy { text: qsTr("Near Mount Juliet, Tennessee"); color: App.Palette.muted }
         Copy {
             text: qsTr("Approximate road distances and drive times from central Mount Juliet. Routes use public map data without live traffic. Check the site’s access page before heading out.")
@@ -90,11 +89,11 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+            mission:true;symbol:"landscape"
         heading: qsTr("Regional sites")
         entries: page.visibleSites
         subtitle: row => row.area
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             Layout.fillWidth: true

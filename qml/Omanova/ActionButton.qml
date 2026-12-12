@@ -17,9 +17,9 @@ Button {
         verticalAlignment: Text.AlignVCenter
     }
     background: Rectangle {
-        radius: 6
-        color: control.down || control.hovered ? App.Palette.hover : App.Palette.button
+        radius: 9
+        color: control.down || control.hovered ? App.Palette.hover : App.Palette.field
         border.width: control.visualFocus ? 3 : 1
-        border.color: control.visualFocus ? App.Palette.accent : App.Palette.border
+        border.color: control.visualFocus ? App.Palette.accent : App.Palette.line
     }
 }

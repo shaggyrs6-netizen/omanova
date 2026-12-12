@@ -236,12 +236,12 @@ ColumnLayout {
     }
 
     Flow {
-        Layout.fillWidth:true;Layout.leftMargin:20;Layout.rightMargin:20;Layout.topMargin:14
+        Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
         spacing:8
         Column {
             width:Math.max(220,parent.width-exportAction.width-newAction.width-20)
             spacing:4
-            Copy {text:qsTr("Observing Log");font.pixelSize:29;font.bold:true}
+            Copy {text:qsTr("LOCAL JOURNAL");font.letterSpacing:1.1;font.bold:true;font.pixelSize:12;color:App.Palette.accent}
             Copy {text:qsTr("Saved on this computer · Times shown in your local time zone");color:App.Palette.muted;font.pixelSize:14;width:parent.width}
         }
         Action {
@@ -249,8 +249,8 @@ ColumnLayout {
             enabled:page.ready&&page.entries.length>0&&!save.running&&!exportCsv.running
             onClicked:{page.exportReceipt=null;exportCsv.running=true}
         }
-        Action {
-            id:newAction;text:page.dirty?qsTr("Resume draft"):qsTr("+ New observation")
+        App.MissionAction {
+            primary:true;id:newAction;text:page.dirty?qsTr("Resume draft"):qsTr("+ New observation")
             enabled:page.ready&&!save.running
             onClicked:page.beginDraft()
         }
@@ -265,8 +265,8 @@ ColumnLayout {
     }
     GridLayout {
         id:grid
-        Layout.fillWidth:true;Layout.leftMargin:18;Layout.rightMargin:18
-        columns:width>=715?2:1;columnSpacing:12;rowSpacing:12
+        Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+        columns:width>=670?2:1;columnSpacing:12;rowSpacing:12
         App.ViewPanel {
             appearance:"mission";Layout.fillWidth:true;Layout.preferredWidth:310;Layout.fillHeight:grid.columns===2
             Layout.alignment:Qt.AlignTop;implicitHeight:listBody.implicitHeight+30
@@ -325,7 +325,7 @@ ColumnLayout {
             spacing: 7
             enabled: !save.running
 
-            Copy { text: qsTr("New observation"); font.pixelSize: 22; font.bold: true }
+            App.MissionHeading {symbol:"edit_note";label:"Draft";title:qsTr("New observation")}
             Copy {visible:!!page.draftContext;text:page.draftContext;color:App.Palette.muted}
             Copy {visible:!!page.replacementDraft;text:qsTr("You already have an unfinished entry. Keep it, or replace it with the selected event draft. Nothing has been saved.");color:App.Palette.warning}
             Flow {
@@ -366,8 +366,8 @@ ColumnLayout {
                     }
                 }
             }
-            Action {
-                text: save.running ? qsTr("Saving…") : qsTr("Save observation")
+            App.MissionAction {
+                primary:true;text: save.running ? qsTr("Saving…") : qsTr("Save observation")
                 enabled: page.ready && !save.running
                 onClicked: page.submit(seen.text, where.text, notes.text, day.text, time.text)
             }

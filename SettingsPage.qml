@@ -27,7 +27,8 @@ ColumnLayout {
         [qsTr("Mission Control wallpaper"), qsTr("Wallpaper, startup & power")],
         [qsTr("Updates & runtime"), qsTr("App updates · worker status")]
     ]
-    function shows(index) { return compact || sectionIndex === index }
+    readonly property var sectionIds: compact ? [0,1,2,3,5] : [0,1,2,3,4,5]
+    function shows(index) { return sectionIndex === index }
     property var lookupRows: []
     property string lookupMessage: ""
     property string lookupInput: ""
@@ -64,7 +65,7 @@ ColumnLayout {
     component Action: Button {
         id: action
         enabled: !page.busy
-        implicitHeight: 37
+        implicitHeight: 40
         leftPadding: 12
         rightPadding: 12
         contentItem: Text {
@@ -76,7 +77,7 @@ ColumnLayout {
             verticalAlignment: Text.AlignVCenter
         }
         background: Rectangle {
-            radius: 6
+            radius: 9
             color: action.down ? App.Palette.button : action.hovered ? App.Palette.hover : App.Palette.button
             border.color: action.visualFocus ? App.Palette.accent : App.Palette.border
         }
@@ -88,11 +89,11 @@ ColumnLayout {
         placeholderTextColor: App.Palette.muted
         selectionColor: App.Palette.button
         selectedTextColor: App.Palette.ink
-        implicitHeight: 37
+        implicitHeight: 40
         Accessible.name: placeholderText
         background: Rectangle {
             color: App.Palette.field
-            radius: 5
+            radius: 8
             border.color: parent.activeFocus ? App.Palette.accent : App.Palette.border
         }
     }
@@ -102,34 +103,24 @@ ColumnLayout {
 
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.leftMargin: page.gutter
-        Layout.rightMargin: page.gutter
-        Layout.topMargin: page.compact ? 4 : 20
-        visible: !page.compact
-        spacing: 7
-        App.PageHeader {eyebrow:"SETTINGS";title:qsTr("Settings")}
-        Copy {
-            visible: page.trial
-            text: qsTr("Offline preview. These controls use sample data and save changes only in this trial.")
-            color: App.Palette.muted
-        }
-        Action {
-            visible: page.trial
-            text: qsTr("Show compact panel preview")
-            onClicked: page.openCompact()
+    RowLayout {
+        visible:page.trial && !page.compact
+        Layout.fillWidth:true;Layout.leftMargin:page.gutter;Layout.rightMargin:page.gutter
+        Copy {text:qsTr("Sample settings · Saved only in this preview");color:App.Palette.muted}
+        App.MissionAction {
+            visible:Quickshell.env("OMANOVA_DESIGN_TRIAL")!=="1" || page.width<640
+            text:qsTr("Compact preview")
+            onClicked:page.openCompact()
         }
     }
-
     GridLayout {
         id:settingsGrid
         Layout.fillWidth:true;Layout.leftMargin:page.gutter;Layout.rightMargin:page.gutter
-        columns:page.compact || width<720 ? 1 : 2
+        columns:page.compact || width<700 ? 1 : 2
         columnSpacing:12;rowSpacing:12
         App.ViewPanel {
-            visible:!page.compact;appearance:"mission"
-            Layout.preferredWidth:270;Layout.fillWidth:true;Layout.alignment:Qt.AlignTop
+            appearance:"mission"
+            Layout.preferredWidth:330;Layout.minimumWidth:settingsGrid.columns===2?255:0;Layout.fillWidth:true;Layout.alignment:Qt.AlignTop
             implicitHeight:sectionList.implicitHeight+20
             ColumnLayout {
                 id:sectionList
@@ -137,32 +128,25 @@ ColumnLayout {
                 spacing:4
                 ComboBox {
                     visible:settingsGrid.columns===1;Layout.fillWidth:true
-                    model:page.sections.map(s=>s[0]);currentIndex:page.sectionIndex
+                    model:page.sectionIds.map(i=>page.sections[i][0]);currentIndex:page.sectionIds.indexOf(page.sectionIndex)
                     Accessible.name:qsTr("Settings section")
                     palette.button:App.Palette.button;palette.buttonText:App.Palette.ink
                     palette.base:App.Palette.field;palette.text:App.Palette.ink
-                    onActivated:index=>page.sectionIndex=index
+                    palette.window:App.Palette.surface;palette.windowText:App.Palette.ink
+                    implicitHeight:40
+                    background:Rectangle {radius:8;color:App.Palette.field;border.color:parent.visualFocus?App.Palette.accent:App.Palette.line}
+                    onActivated:index=>page.sectionIndex=page.sectionIds[index]
                 }
                 Repeater {
                     model:page.sections
-                    Button {
-                        id:sectionButton
+                    App.SectionChoice {
                         required property int index
                         required property var modelData
                         visible:settingsGrid.columns===2
-                        Layout.fillWidth:true;implicitHeight:65;leftPadding:12;rightPadding:8
-                        Accessible.name:modelData[0];Accessible.selected:current
-                        readonly property bool current:page.sectionIndex===index
+                        heading:modelData[0];description:modelData[1]
+                        symbol:["location_on","download","notifications","palette","wallpaper","system_update_alt"][index]
+                        current:page.sectionIndex===index
                         onClicked:page.sectionIndex=index
-                        background:Rectangle {
-                            radius:5;color:sectionButton.current?App.Palette.hover:sectionButton.hovered?App.Palette.field:"transparent"
-                            border.color:sectionButton.current||sectionButton.activeFocus?App.Palette.accent:"transparent"
-                        }
-                        contentItem:ColumnLayout {
-                            spacing:2
-                            Copy {text:sectionButton.modelData[0];font.bold:true;color:sectionButton.current?App.Palette.accent:App.Palette.ink}
-                            Copy {text:sectionButton.modelData[1];font.pixelSize:12;color:App.Palette.muted}
-                        }
                     }
                 }
             }
@@ -171,7 +155,12 @@ ColumnLayout {
             Layout.fillWidth:true;Layout.preferredWidth:660;Layout.minimumWidth:0;Layout.alignment:Qt.AlignTop
             spacing:12
             App.CometExpiry { runtime: page.sky.runtime; visible: !page.compact && page.shows(5) && Number.isFinite(expiry) && expiry - now <= 14 * 86400000 }
-            UpdateCard {sky:page.sky;draftBlocked:page.updateDraftBlocked;visible:!page.compact && page.shows(5);Layout.fillWidth:true;}
+            Loader {
+                active:!page.compact
+                visible:active && page.shows(5)
+                Layout.fillWidth:true
+                sourceComponent:Component { UpdateCard {sky:page.sky;draftBlocked:page.updateDraftBlocked} }
+            }
 
             App.RuntimeStatus {
                 visible:page.shows(5)
@@ -196,12 +185,12 @@ ColumnLayout {
                         palette.buttonText: App.Palette.ink; palette.highlight: App.Palette.accent
                         onClicked: App.Palette.toggle()
                     }
-                    Copy { text: App.Palette.follow ? qsTr("Follows Omarchy's current colours, including theme changes. Text and status colours retain readable contrast.") : qsTr("Using the original Observatory colours."); color: App.Palette.muted }
+                    Copy { text: App.Palette.follow ? qsTr("Follows Omarchy's current colours, including theme changes. Text and status colours retain readable contrast.") : qsTr("Using the Mission Control colours."); color: App.Palette.muted }
                     Flow {Layout.fillWidth:true;spacing:8
                         Repeater {model:["normal","dim","red"]
-                            Action {required property string modelData;text:(App.Palette.observingMode===modelData?"● ":"")+modelData+" display";enabled:!App.Palette.save.running;onClicked:App.Palette.setObserving(modelData)}}
+                            App.MissionAction {required property string modelData; selected:App.Palette.observingMode===modelData;text:modelData+" display";enabled:!App.Palette.save.running;onClicked:App.Palette.setObserving(modelData)}}
                     }
-                    Copy {text:"Ctrl+F opens Sky Finder search. Ctrl+1 to Ctrl+6 open Tonight, Sky, Satellites & launches, Plan, Log and Settings. Ctrl+D cycles normal, dim and red. Dim/red mode affects OMANOVA only. Readable contrast is retained; lower your screen brightness separately if needed. Normal restores your chosen desktop/Observatory theme.";color:App.Palette.muted}
+                    Copy {text:"Ctrl+K opens All tools. Ctrl+F opens Sky Finder search. Ctrl+1 to Ctrl+6 open Tonight, Sky, Satellites & launches, Plan, Log and Settings. Ctrl+D cycles normal, dim and red. Dim/red mode affects OMANOVA only. Readable contrast is retained; lower your screen brightness separately if needed. Normal restores your chosen desktop/Observatory theme.";color:App.Palette.muted}
                     Copy { visible: App.Palette.missing; text: qsTr("Desktop colours unavailable or incomplete. Using Observatory colours until they return."); color: App.Palette.warning }
                     Copy { visible: App.Palette.error.length>0; text: App.Palette.error; color: App.Palette.warning }
                     RowLayout {

@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-Rectangle {
+App.MissionPanel {
     id: card
     required property var event
     required property var sky
@@ -22,7 +22,7 @@ Rectangle {
     signal recordObservation(var selected)
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight + 32
-    color: App.Palette.surface; border.color: App.Palette.line; radius: 12
+    property bool timeline:false
     component Copy: Text {
         Layout.fillWidth: true; color: App.Palette.ink; font.pixelSize: 14
         wrapMode: Text.Wrap; textFormat: Text.PlainText
@@ -30,8 +30,14 @@ Rectangle {
     ColumnLayout {
         id: content
         anchors.fill: parent; anchors.margins: 16; spacing: 9
-        Copy { text: (card.hero ? qsTr("NEXT OPPORTUNITY · ") : "") + (card.event.kind || "").toUpperCase(); color: App.Palette.accent; font.pixelSize: 12 }
-        Copy { text: card.event.name; font.pixelSize: card.hero ? 32 : 22; font.bold: true }
+        App.MissionHeading {
+            visible:card.timeline
+            symbol:({station:"satellite_alt",launch:"rocket_launch",moon:"nightlight",meteor:"flare",planet:"public",comet:"blur_on",aurora:"nightlight"})[card.event.kind] || "stars"
+            label:card.event.kind || "Event"
+            title:card.event.name
+        }
+        Copy {visible:!card.timeline; text: (card.hero ? qsTr("NEXT OPPORTUNITY · ") : "") + (card.event.kind || "").toUpperCase(); color: App.Palette.accent; font.pixelSize: 12 }
+        Copy { visible:!card.timeline; text: card.event.name; font.pixelSize: card.hero ? 32 : 22; font.bold: true }
         Copy {
             text: card.sky.countdown(card.event.start) + " · " + card.timeRange()
             color: App.Palette.accent; font.pixelSize: card.hero ? 23 : 16
@@ -63,7 +69,7 @@ Rectangle {
         }
         Flow {
             Layout.fillWidth: true;spacing:8
-            App.ActionButton {text:qsTr("Explore details");onClicked:card.inspect(card.event)}
+            App.MissionAction {primary:card.timeline;text:qsTr("Explore details");onClicked:card.inspect(card.event)}
             App.PhotoGuideButton {
                 targetName: card.event.name
                 targetKind: card.event.kind

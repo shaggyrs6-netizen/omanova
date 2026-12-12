@@ -157,13 +157,13 @@ Item {
                 id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth
                 ColumnLayout {
                     width:scroll.availableWidth;spacing:12
-                    Heading {Layout.margins:18;Layout.bottomMargin:0;text:"My Equipment and Sky"}
+
                     GridLayout {
                         id:panes
-                        Layout.fillWidth:true;Layout.margins:16
-                        columns:width>=720?2:1;rowSpacing:10;columnSpacing:12
+                        Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+                        columns:width>=710?2:1;rowSpacing:10;columnSpacing:12
                         App.ViewPanel {
-                            appearance:"mission";Layout.fillWidth:true;Layout.preferredWidth:270
+                            appearance:"mission";Layout.fillWidth:true;Layout.preferredWidth:326;Layout.minimumWidth:234
                             Layout.alignment:Qt.AlignTop;implicitHeight:nav.implicitHeight+28
                             ColumnLayout {
                                 id:nav;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:14;spacing:8
@@ -177,23 +177,14 @@ Item {
                                 }
                                 Repeater {
                                     model:root.sections
-                                    Button {
-                                        id:navButton
+                                    App.SectionChoice {
                                         required property var modelData
                                         required property int index
                                         visible:panes.columns===2
-                                        Layout.fillWidth:true;implicitHeight:65;leftPadding:12;rightPadding:8
-                                        Accessible.name:modelData[0];Accessible.selected:root.section===index
+                                        heading:modelData[0]; description:modelData[1]
+                                        symbol:["visibility","photo_camera","stars"][index]
+                                        current:root.section===index
                                         onClicked:root.section=index
-                                        background:Rectangle {
-                                            radius:5;color:root.section===navButton.index?App.Palette.hover:navButton.hovered?App.Palette.field:"transparent"
-                                            border.color:root.section===navButton.index||navButton.activeFocus?App.Palette.accent:"transparent"
-                                        }
-                                        contentItem:ColumnLayout {
-                                            spacing:3
-                                            Copy {text:navButton.modelData[0];font.bold:true;color:root.section===navButton.index?App.Palette.accent:App.Palette.ink}
-                                            Copy {text:navButton.modelData[1];font.pixelSize:12;color:App.Palette.muted}
-                                        }
                                     }
                                 }
                                 Rectangle {Layout.fillWidth:true;implicitHeight:1;color:App.Palette.line}

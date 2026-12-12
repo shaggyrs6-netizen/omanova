@@ -134,9 +134,14 @@ Item {
  component Action:TripControls.TripButton {enabled:!job.running}
  ScrollView {id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth;ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
   ColumnLayout {width:scroll.availableWidth;spacing:14
-   ColumnLayout {Layout.fillWidth:true;Layout.margins:16;Layout.topMargin:root.section==="chart" || root.section==="live" ? 0 : 16;Layout.leftMargin:22;Layout.rightMargin:22;spacing:11
-    App.PageHeader {visible:root.section!=="chart" && root.section!=="live";eyebrow:root.section==="live"||root.section==="transits"?"SATELLITES":"SKY";title:root.title}
-    Copy {visible:root.section!=="chart" && root.section!=="live";text:root.section==="polar"?"Set up an equatorial mount or star tracker. This aligns the tracking axis; it is not needed for ordinary alt-az viewing.":root.section==="live"?"ISS and Tiangong calculated from cached orbital elements. The ordinary Orbit page retains pass tracks and scrubbing.":"Search for ISS and Tiangong alignments with the Sun or Moon at this exact observing place. Candidates remain unconfirmed.";color:App.Palette.muted}
+   ColumnLayout {Layout.fillWidth:true;Layout.margins:16;Layout.topMargin:0;Layout.leftMargin:22;Layout.rightMargin:22;spacing:11
+    App.MissionHeading {
+     visible:root.section==="polar" || root.section==="transits"
+     symbol:root.section==="polar"?"explore":"satellite_alt"
+     title:root.title
+     label:root.section==="polar"?"Mount setup":"Station geometry"
+     detail:root.section==="polar"?"Align an equatorial mount or star tracker. Ordinary alt-az mounts do not need polar alignment.":"Find candidate ISS and Tiangong crossings of the Sun or Moon at your observing point. Visibility is unconfirmed."
+    }
     Copy {visible:root.section==="transits";text:"SOLAR SAFETY · Never use unfiltered binoculars, a telescope or a camera to look at the Sun. Appropriate solar filters must be secured over the FRONT of every optical instrument. Eclipse glasses alone do not protect through optics. Equipment preferences do not certify solar safety.";color:App.Palette.warning;font.bold:true}
     RowLayout {
      visible:root.section==="chart";Layout.fillWidth:true

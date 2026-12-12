@@ -41,3 +41,27 @@ function page(id) { return pages.find(p => p.id === id) || null; }
 function fromLegacy(index) { return pages.find(p => p.legacy === index)?.id || ""; }
 function section(id) { return page(id)?.group || "tonight"; }
 function sectionPages(group, extended) { return available(extended).filter(p => p.group === group); }
+
+// Keep the public page keys and numeric IPC unchanged. A compact strip shows
+// siblings for the current task, and overflow keeps the full group reachable.
+var strips = [
+    ["overview","conditions"],
+    ["star-chart","sky-finder","sky-view","polar"],
+    ["moon","planets","comets","meteors","eclipses","aurora"],
+    ["orbit","live-orbit","watchlist","transits"],
+    ["events","following","plumes","trains"],
+    ["my-night","trips","sites","regional-sites","calendar","offline"],
+    ["settings","equipment"],
+    ["log"]
+];
+function strip(id, extended) {
+    const keys = strips.find(row=>row.includes(id)) || [id];
+    return keys.filter(key=>page(key) && (extended || !page(key).extended));
+}
+function shortLabel(id) {
+    return ({overview:"Tonight", "star-chart":"Star Chart", polar:"Polar alignment",
+        meteors:"Meteors", orbit:"Pass tracks", transits:"Transits", following:"Launches",
+        plumes:"Plumes", trains:"Starlink", trips:"Trips", sites:"Trip sites",
+        "regional-sites":"Regional sites", calendar:"Calendar", offline:"Offline cards",
+        equipment:"Equipment"})[id] || page(id)?.label || id;
+}

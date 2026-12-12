@@ -97,9 +97,8 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: 22
+        Layout.leftMargin:22;Layout.rightMargin:22
         spacing: 8
-        App.PageHeader { eyebrow:"SATELLITES & LAUNCHES"; title:qsTr("Twilight launch plumes") }
         Copy {
             text: page.catalog?.fixture
                 ? qsTr("SIMULATED EXAMPLE · Nashville sample location · no real launch")
@@ -130,11 +129,11 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+            mission:true;symbol:"rocket_launch"
         heading: qsTr("Launches")
         entries: page.catalog?.launches ?? []
         subtitle: row => row.site || ""
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             readonly property bool possible: page.hasCandidate(modelData)
@@ -147,7 +146,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 17
                 spacing: 7
-                Copy { text: card.modelData.name; font.pixelSize: 21; font.bold: true }
+                App.MissionHeading {symbol:"rocket_launch";label:"Twilight plume";title:card.modelData.name}
                 Copy {
                     text: [card.modelData.site, card.modelData.region, card.modelData.status]
                         .filter(Boolean).join(" · ")

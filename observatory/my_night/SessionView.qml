@@ -175,7 +175,7 @@ FocusScope {
         implicitHeight:view.field?54:42
         leftPadding:13;rightPadding:13
         focusPolicy:Qt.StrongFocus
-        background:Rectangle {radius:7;color:b.active&&b.enabled?view.accent:b.hovered?view.edge:view.surface
+        background:Rectangle {radius:9;color:b.active&&b.enabled?view.accent:b.hovered?view.edge:view.surface
             border.width:b.visualFocus?3:1;border.color:b.visualFocus?view.ink:b.active?view.accent:view.edge}
         contentItem:Text {text:b.text;color:!b.enabled?view.muted:b.active?view.base:view.ink
             font.pixelSize:view.field?17:14;font.bold:true;horizontalAlignment:Text.AlignHCenter;verticalAlignment:Text.AlignVCenter}
@@ -194,6 +194,12 @@ FocusScope {
                 Layout.fillWidth:true;Layout.margins:20;spacing:12
                 RowLayout {
                     Layout.fillWidth:true
+                    Image {
+                        visible:!view.field && App.Palette.observingMode==="normal" && view.width>600
+                        source:"../../assets/omanova-logo.svg"
+                        Layout.preferredWidth:52;Layout.preferredHeight:46
+                        Layout.rightMargin:10;fillMode:Image.PreserveAspectFit
+                    }
                     ColumnLayout {
                         spacing:4
                         Cap {text:view.field?(view.sampleMode?"FIELD MODE   /   SAMPLE CLOCK ×10":"FIELD MODE   /   REAL TIME"):(view.sampleMode?"OMANOVA   /   SAMPLE NIGHT":"OMANOVA   /   OBSERVING SESSION")}

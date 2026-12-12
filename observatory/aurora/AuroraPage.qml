@@ -53,8 +53,7 @@ ColumnLayout {
             border.color: action.visualFocus ? App.Palette.accent : App.Palette.border
         }
     }
-    component Card: App.ViewPanel {
-        appearance:"mission"
+    component Card: App.MissionPanel {
         Layout.fillWidth: true
         Layout.leftMargin: 22
         Layout.rightMargin: 22
@@ -93,9 +92,8 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: 22
+        Layout.leftMargin:22;Layout.rightMargin:22
         spacing: 8
-        App.PageHeader { eyebrow:"SKY"; title:qsTr("Aurora") }
         Copy {
             text: page.catalog?.fixture ? qsTr("SIMULATED STORM · Nashville · no real alert")
                 : qsTr("Saved observing location · times on your desktop clock")
@@ -136,13 +134,15 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 17
             spacing: 8
-            Copy { text: qsTr("Near-term outlook"); font.pixelSize: 22; font.bold: true }
+            AuroraRibbon {}
+            Copy {text:"Illustration  ·  Local outlook below";font.pixelSize:12;color:App.Palette.muted}
             Copy {
                 text: refresh.running && !page.catalog ? qsTr("Checking NOAA guidance…")
                     : page.verdict === "possible" ? qsTr("Possible from here · visibility uncertain")
                     : page.verdict === "daylight" ? qsTr("Sky too bright at the forecast time")
                     : page.verdict === "unlikely" ? qsTr("Unlikely from here in this model run")
                     : qsTr("Visibility uncertain · fresh local model guidance unavailable")
+                font.pixelSize:21
                 color: page.verdict === "possible" ? App.Palette.accent : App.Palette.warning
                 font.bold: true
             }
@@ -189,6 +189,7 @@ ColumnLayout {
         }
     }
     App.ToolBrowser {
+            mission:true;symbol:"nightlight"
         heading: qsTr("Dark-sky windows")
         entries: page.catalog?.nights ?? []
         label: row => page.span(row.start,row.end)

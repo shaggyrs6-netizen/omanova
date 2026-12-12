@@ -32,3 +32,15 @@ test('Tonight summary respects stale weather and offers only aligned dark low-cl
  assert.equal(night.brief([],{hours:[{...hour,moonUp:true}]},now,false,true).start,undefined);
  assert.equal(night.brief([],{hours:[{...hour,cloud:null}]},now,false,true).start,undefined);
 });
+test('Mission Control covers each page once and never offers disabled shortcuts',()=>{
+ const keys=Array.from(nav.strips.flat()).sort();
+ assert.deepEqual(keys,Array.from(nav.pages,p=>p.id).sort());
+ for(const extended of [true,false]) for(const page of nav.available(extended)){
+  const strip=nav.strip(page.id,extended);
+  assert.ok(strip.includes(page.id));
+  for(const id of strip){
+   assert.ok(nav.sectionPages(page.group,extended).some(p=>p.id===id));
+   assert.ok(nav.shortLabel(id));
+  }
+ }
+});

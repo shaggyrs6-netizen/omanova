@@ -139,15 +139,15 @@ Item {
             spacing:12
             ColumnLayout {
                 Layout.fillWidth:true
-                Layout.margins:22
+                Layout.leftMargin:22;Layout.rightMargin:22
                 spacing:10
                 RowLayout {
                     Layout.fillWidth:true
-                    Copy {text:"My Night";font.bold:true;font.pixelSize:30}
-                    App.ActionButton {visible:!page.sky.fixture || Quickshell.env("OMANOVA_SESSION_TRIAL")==="1";text:"Plan My Night";enabled:!page.busy && !!page.sharedKey;onClicked:page.planSession()}
+                    Copy {text:page.result?.place || "Observing plan";font.bold:true;font.pixelSize:18}
+                    App.MissionAction {primary:true;visible:!page.sky.fixture || Quickshell.env("OMANOVA_SESSION_TRIAL")==="1" || Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1";text:"Plan My Night";enabled:!page.busy && !!page.sharedKey;onClicked:page.planSession()}
                     App.ActionButton {visible:!page.nightContext;text:page.configureOpen?"Hide settings":"Night & location";onClicked:page.configureOpen=!page.configureOpen}
                 }
-                Copy {text:[page.result?.place,page.result?.plan?.night,page.result?.zone].filter(Boolean).join("   ·   ");color:App.Palette.muted}
+                Copy {text:[page.result?.plan?.night,page.result?.zone].filter(Boolean).join("   ·   ");color:App.Palette.muted}
                 Flow {
                     visible:page.configureOpen;Layout.fillWidth:true;spacing:8
                     Choice {
@@ -180,17 +180,17 @@ Item {
             }
             GridLayout {
                 id: grid
-                Layout.fillWidth:true;Layout.leftMargin:18;Layout.rightMargin:18
-                columns:width>=750?2:1;columnSpacing:12;rowSpacing:12
+                Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+                columns:width>=675?2:1;columnSpacing:12;rowSpacing:12
                 App.ViewPanel {
-                    appearance:"mission";Layout.fillWidth:true;Layout.preferredWidth:285
+                    appearance:"mission";Layout.fillWidth:true;Layout.preferredWidth:310;Layout.minimumWidth:215
                     Layout.fillHeight:grid.columns===2;Layout.alignment:Qt.AlignTop;implicitHeight:listBody.implicitHeight+28
                     ColumnLayout {
                         id:listBody;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:14;spacing:9
                         RowLayout {
                             Layout.fillWidth:true
                             Copy {text:"Observing list";font.bold:true;font.pixelSize:21}
-                            Copy {Layout.fillWidth:false;text:(page.result?.rows?.length||0)+" picks";color:App.Palette.muted}
+                            Copy {Layout.fillWidth:false;text:(page.result?.rows?.length||0)===1?"1 pick":(page.result?.rows?.length||0)+" picks";color:App.Palette.muted}
                         }
                         Copy {visible:!page.result?.rows?.length;text:"Add a target here or save a pick from the Star Chart.";color:App.Palette.muted}
                         ListView {
@@ -208,7 +208,7 @@ Item {
                                 onClicked:page.showPick(modelData.id)
                                 background:Rectangle {
                                     color:pickButton.chosen?App.Palette.hover:pickButton.hovered?App.Palette.field:"transparent"
-                                    radius:5;border.color:pickButton.activeFocus||pickButton.chosen?App.Palette.accent:App.Palette.line
+                                    radius:9;border.color:pickButton.activeFocus||pickButton.chosen?App.Palette.accent:App.Palette.line
                                 }
                                 contentItem:RowLayout {
                                     spacing:10
@@ -261,8 +261,8 @@ Item {
                         RowLayout {
                             Layout.fillWidth:true
                             Copy {text:page.pick?.name || "Timing chart";font.pixelSize:27;font.bold:true}
-                            App.ActionButton {
-                                visible:!!page.pick?.logPlace;text:"I saw it";enabled:page.ready
+                            App.MissionAction {
+                                primary:true;visible:!!page.pick?.logPlace;text:"I saw it";enabled:page.ready
                                 onClicked:page.recordObservation({name:page.pick.name,place:page.pick.logPlace,assessment:"From My Night"})
                             }
                         }
@@ -282,7 +282,7 @@ Item {
                         Copy {visible:!!page.pick?.direction&&!page.editing&&!page.problem;text:"At best time · "+(page.pick?.direction||"");color:App.Palette.accent}
                         Copy {visible:timing.visible;text:"Altitude through the night";font.bold:true;font.pixelSize:17}
                         NightTimingChart {
-                            id:timing;Layout.fillWidth:true;Layout.preferredHeight:165
+                            id:timing;Layout.fillWidth:true;Layout.preferredHeight:195
                             visible:!!page.result?.chart && page.result.chart.id===page.selected&&!page.editing&&!page.problem
                             data:visible?page.result.chart:null
                         }

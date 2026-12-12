@@ -60,12 +60,12 @@ Item {
                 id:scroll;anchors.fill:parent;clip:true;contentWidth:availableWidth
                 ColumnLayout {
                     width:scroll.availableWidth;spacing:14
-                    App.PageHeader {Layout.leftMargin:18;Layout.topMargin:16;eyebrow:"PLAN";title:root.saved?"Saved observing guide":"Offline Cards"}
                     GridLayout {
-                        Layout.fillWidth:true;Layout.leftMargin:16;Layout.rightMargin:16
-                        columns:width>=930?2:1;rowSpacing:10;columnSpacing:12
+                        Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
+                        columns:width>=830?2:1;rowSpacing:10;columnSpacing:12
                     App.InstrumentCard {
-                        Layout.fillWidth:true;Layout.preferredWidth:425;Layout.minimumWidth:0;spacing:10
+                        Layout.fillWidth:true;Layout.preferredWidth:440;Layout.minimumWidth:0;spacing:10
+                        App.MissionHeading {symbol:"offline_pin";label:"Local export";title:root.saved?"Saved guide":"Night guide"}
                         Copy {text:root.saved?"This is a saved snapshot. Opening it reads only your saved guide and the device clock; predictions and forecasts are not refreshed. It belongs to the observing location used when saved, even if your active location has since changed.":"Choose a night, select cards and save a guide with times, directions and equipment. Live mode uses the active location’s existing predictions.";color:App.Palette.muted}
                         Flow {
                             Layout.fillWidth:true;spacing:10
@@ -95,7 +95,7 @@ Item {
                             Flow {Layout.fillWidth:true;spacing:10
                                 Action {text:"Select available · max 50";enabled:!!root.dataSet&&!helper.running;onClicked:root.selected=root.dataSet.deck.rows.filter(r=>root.selectable(r)).slice(0,50).map(r=>r.id)}
                                 Action {text:"Clear";enabled:!helper.running;onClicked:root.selected=[]}
-                                Action {text:"Save night guide ("+root.selected.length+")";enabled:root.selected.length>0&&!helper.running;onClicked:root.request("save")}
+                                App.MissionAction {primary:true;text:"Save night guide ("+root.selected.length+")";enabled:root.selected.length>0&&!helper.running;onClicked:root.request("save")}
                             }
                         }
                         Flow {
@@ -112,7 +112,7 @@ Item {
                         Copy {text:"Timing snapshots need rechecking within two hours or an earlier source expiry. Weather has a separate six-hour age limit. Those are maximum recheck limits, not promises that conditions stay unchanged. Trip sources use saved comparison windows with manual/terrain clipping; active sources do not. Equipment preferences apply to new selections; saved guides never change with your profile.";color:App.Palette.muted}
                     }
                     ColumnLayout {
-                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:620;Layout.alignment:Qt.AlignTop
+                        Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredWidth:490;Layout.alignment:Qt.AlignTop
                         Copy {text:root.saved?"Saved cards":"Observing cards";font.pixelSize:19;font.bold:true}
                     GridLayout {
                         Layout.fillWidth:true;Layout.minimumWidth:0

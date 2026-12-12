@@ -85,9 +85,8 @@ ColumnLayout {
 
     ColumnLayout {
         Layout.fillWidth: true
-        Layout.margins: 22
+        Layout.leftMargin:22;Layout.rightMargin:22
         spacing: 8
-        App.PageHeader { eyebrow:"SATELLITES & LAUNCHES"; title:qsTr("Starlink trains") }
         Copy {
             text: page.catalog?.fixture ? qsTr("SIMULATED EXAMPLE · Nashville · no real train")
                 : qsTr("Saved observing location · times on your desktop clock")
@@ -118,10 +117,10 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+            mission:true;symbol:"linear_scale"
         heading: qsTr("Starlink launches")
         entries: page.catalog?.batches ?? []
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             readonly property var windows: page.activeWindows(modelData)
@@ -135,7 +134,7 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 17
                 spacing: 7
-                Copy { text: card.modelData.name; font.bold: true; font.pixelSize: 22 }
+                App.MissionHeading {symbol:"linear_scale";label:"Starlink train";title:card.modelData.name}
                 Copy {
                     visible: !!card.modelData.net
                     text: visible ? (card.modelData.upcoming ? qsTr("Tentative launch · %1 UTC")

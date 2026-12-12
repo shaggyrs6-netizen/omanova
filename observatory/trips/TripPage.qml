@@ -69,6 +69,15 @@ Item {
         placeName.text=current.name;latitude.text=String(current.lat);longitude.text=String(current.lon)
         elevation.text=String(current.elevation);tz.text=current.timezone;observerHeight.text=String(current.observingHeight??1.7)
     }
+    function showHorizon() {
+        if (!openedHorizon) {
+            openedHorizon=true
+            if (draft) switchPlace("home")
+            else editing="home"
+        }
+        tab=1
+        scroll.contentItem.contentY=0
+    }
     function switchPlace(which) {editing=which;editingSector=-1;obstructionName.clear();terrainProfile=null;fillManual();readTerrain("terrain-status")}
     function shiftDate(field,days) {
         const d=new Date(field.text+"T12:00:00Z")
@@ -141,37 +150,34 @@ Item {
             ColumnLayout {
                 anchors.fill:parent;spacing:0
                 ColumnLayout {
-                    Layout.fillWidth:true;Layout.margins:20;spacing:6
-                    App.PageHeader {eyebrow:"PLAN";title:qsTr("Trip Planner & My Horizon")}
+                    Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22;Layout.bottomMargin:12;spacing:6
+
                     Copy {text:root.terrainPreview?qsTr("Separate terrain preview · live locations, horizons, alerts and bar are unchanged. Save & compare keeps this preview locally."):qsTr("Plan a trip without changing your active observing location or alerts. Trip and horizon settings are saved locally.");color:App.Palette.muted}
                 }
                 GridLayout {
                     Layout.fillWidth:true;Layout.fillHeight:true
-                    columns:width>=810?2:1;rowSpacing:6;columnSpacing:10
+                    columns:width>=748?2:1;rowSpacing:6;columnSpacing:10
                     App.InstrumentCard {
-                        Layout.leftMargin:16;Layout.rightMargin:8;Layout.preferredWidth:235
-                        Copy {text:qsTr("Trip plan");font.bold:true;font.pixelSize:18}
+                        Layout.leftMargin:22;Layout.rightMargin:0;Layout.preferredWidth:246
+                        Copy {text:qsTr("Trip plan");font.bold:true;font.pixelSize:19}
                         GridLayout {
                             Layout.fillWidth:true;columns:parent.width>=340?2:1
                             Repeater {
                                 model:[qsTr("Destination & dates"),qsTr("My horizon"),qsTr("Compare nights")]
-                                TripButton {
+                                App.MissionAction {
                                     required property string modelData
                                     required property int index
                                     Layout.fillWidth:true
-                                    text:(root.tab===index?"● ":"")+modelData
+                                    text:modelData;selected:root.tab===index
                                     enabled:index!==2||!!root.result
                                     onClicked: {
-                                        if (index === 1 && !root.openedHorizon && root.draft) {
-                                            root.openedHorizon = true
-                                            root.switchPlace("home")
-                                        }
+                                        if (index===1) {root.showHorizon();return}
                                         root.tab = index
                                         scroll.contentItem.contentY = 0
                                     }
                                 }
                             }
-                            TripButton {Layout.fillWidth:true;text:calculate.running?qsTr("Calculating…"):qsTr("Save & compare nights");enabled:!!root.draft&&!calculate.running&&!terrainJob.running;onClicked:root.compare()}
+                            App.MissionAction {primary:true;Layout.fillWidth:true;text:calculate.running?qsTr("Calculating…"):qsTr("Save & compare nights");enabled:!!root.draft&&!calculate.running&&!terrainJob.running;onClicked:root.compare()}
                         }
                         Copy {text:root.message;visible:text.length>0;color:App.Palette.warning}
                     }
@@ -181,14 +187,14 @@ Item {
                         ColumnLayout {
                             width:scroll.availableWidth;spacing:14
                             ColumnLayout {
-                                visible:root.tab===0;Layout.fillWidth:true;Layout.margins:20;spacing:14
+                                visible:root.tab===0;Layout.fillWidth:true;Layout.leftMargin:2;Layout.rightMargin:22;spacing:14
                                 GridLayout {
-                                    Layout.fillWidth:true;columns:width<570?1:2;columnSpacing:16;rowSpacing:12
+                                    Layout.fillWidth:true;columns:width<485?1:2;columnSpacing:16;rowSpacing:12
                                     Repeater {
                                         model:["home","destination"]
                                         App.ViewPanel {appearance:"mission";
                                             required property string modelData
-                                            Layout.fillWidth:true;implicitHeight:placeInfo.implicitHeight+28;border.color:root.editing===modelData?App.Palette.accent:App.Palette.line
+                                            Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.fillHeight:true;implicitHeight:placeInfo.implicitHeight+28;border.color:root.editing===modelData?App.Palette.accent:App.Palette.line
                                             ColumnLayout {
                                                 id:placeInfo;anchors.fill:parent;anchors.margins:14
                                                 Copy {text:parent.parent.modelData==="home"?qsTr("HOME"):qsTr("DESTINATION");color:App.Palette.accent;font.pixelSize:12}
@@ -228,7 +234,7 @@ Item {
                                 Heading {text:qsTr("Observing nights")}
                                 Copy {text:qsTr("Choose 1–14 local evenings, inclusive. Each night runs from local noon to the following noon; daylight-saving changes are handled independently at each place.");color:App.Palette.muted}
                                 GridLayout {
-                                    Layout.fillWidth:true;columns:width<570?1:2
+                                    Layout.fillWidth:true;columns:width<485?1:2
                                     ColumnLayout {
                                         Layout.fillWidth:true
                                         Copy {text:qsTr("First observing night · YYYY-MM-DD")}
@@ -252,7 +258,7 @@ Item {
                                 Copy {text:qsTr("Open-Meteo receives both locations rounded to two decimal places. Forecasts only cover the current forecast horizon; distant dates remain unavailable. This choice resets when the Observatory reopens.");color:App.Palette.muted}
                             }
                             App.InstrumentCard {
-                                visible:root.tab===1;Layout.fillWidth:true;Layout.margins:20;spacing:12
+                                visible:root.tab===1;Layout.fillWidth:true;Layout.leftMargin:2;Layout.rightMargin:22;spacing:12
                                 Heading {text:qsTr("My horizon · %1").arg(root.current.name)}
                                 Flow {Layout.fillWidth:true;spacing:8;TripButton {text:qsTr("Home horizon");onClicked:root.switchPlace("home")} TripButton {text:qsTr("Destination horizon");onClicked:root.switchPlace("destination")}}
                                 HorizonSky {
@@ -315,7 +321,7 @@ Item {
                                 Copy {text:qsTr("Save & compare nights to see which viewing windows survive. Horizon profiles are kept locally per observing point.");color:App.Palette.muted}
                             }
                             App.InstrumentCard {
-                                visible:root.tab===2&&!!root.result;Layout.fillWidth:true;Layout.margins:20;spacing:14
+                                visible:root.tab===2&&!!root.result;Layout.fillWidth:true;Layout.leftMargin:2;Layout.rightMargin:22;spacing:14
                                 Heading {text:qsTr("Home versus destination")}
                                 Copy {text:root.result?.basis||"";color:App.Palette.muted}
                                 Copy {visible:root.staleResult;text:qsTr("Inputs changed or this is a saved comparison. Press Save & compare nights to refresh before relying on it.");color:App.Palette.warning}

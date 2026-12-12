@@ -228,13 +228,13 @@ Item {
   ColumnLayout {width:scroll.availableWidth;spacing:14
    App.InstrumentCard {Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22;Layout.topMargin:root.finderMode?0:18;spacing:9
     radius:13; border.color:App.Palette.line
-    App.PageHeader {visible:!root.finderMode;eyebrow:root.section==="sites"?"PLAN":"SKY";title:root.section==="sites"?"Destination Sites":"Sky Finder"}
+    App.MissionHeading {visible:!root.finderMode;symbol:"landscape";label:"Dark skies";title:"Sites near your trip"}
     Flow {visible:root.section==="finder";Layout.fillWidth:true;spacing:10
      TextField {
       id: search
       selectionColor: App.Palette.accent; selectedTextColor: App.Palette.background
       onTextChanged: { root.pageNumber = 0; root.detailsId = root.skylineId = root.framingId = "" }
-      width:Math.max(100,parent.width-(text.length && parent.width>450 ? 132 : 0));implicitHeight:44;maximumLength:80
+      width:!root.finderMode ? 100 : Math.max(100,parent.width-(text.length && parent.width>450 ? 132 : 0));implicitHeight:44;maximumLength:80
       leftPadding:44; font.pixelSize:15
       Text { x:12; anchors.verticalCenter:parent.verticalCenter;text:"search";font.family:"Material Symbols Outlined";font.pixelSize:22;color:App.Palette.accent }
       placeholderText:"Search name, M / NGC / IC number, or constellation"
@@ -310,7 +310,7 @@ Item {
    }
    GridLayout {
     Layout.fillWidth:true;Layout.leftMargin:22;Layout.rightMargin:22
-    columns:width>=(root.finderMode?805:920) && !root.framingId && !root.detailsId && !root.skylineId ? 2 : 1;rowSpacing:12;columnSpacing:12
+    columns:width>=(root.finderMode?805:790) && !root.framingId && !root.detailsId && !root.skylineId ? 2 : 1;rowSpacing:12;columnSpacing:12
    Repeater {id:cards;model:root.pageRows
     App.MissionPanel {id:card;readonly property var firstWindow: root.finderMode ? root.windowFor(modelData) : null;required property var modelData;readonly property var framing:overlay.item;Layout.fillWidth:true;Layout.preferredWidth:1;Layout.minimumWidth:0;Layout.alignment:Qt.AlignTop;implicitHeight:body.implicitHeight+28;border.color:App.Palette.line
      ColumnLayout {id:body;anchors.left:parent.left;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:14;spacing:8
