@@ -7,13 +7,13 @@ import Quickshell.Io
 
 ColumnLayout {
     id: ui
-    spacing: 16
+    spacing: 12
     property var lunar: null
     property var formatDistance: (km, digits) => km.toLocaleString(Qt.locale(), 'f', digits) + " km"
     readonly property color ink: App.Palette.ink
     readonly property color muted: App.Palette.muted
     readonly property color cyan: App.Palette.accent
-    readonly property int gutter: width < 650 ? 15 : 28
+    readonly property int gutter: width < 650 ? 15 : 22
     readonly property var full: lunar?.full || null
     readonly property bool named: Quickshell.env("OMASKY_NAMED_MOONS") === "1"
 
@@ -112,31 +112,30 @@ ColumnLayout {
             nextRise: lunar?.horizon?.rise?.time,
             currentDisk: [currentDisk.width, currentDisk.height], fullDisk: [fullDisk.width, fullDisk.height] }
     }
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: ui.gutter
-        Layout.bottomMargin: 0
-        spacing: 4
-        App.PageHeader { eyebrow:"SKY"; title:"Moon" }
-        Copy { text: ui.lunar?.fixture ? "Offline Nashville fixture" : "Local observing point · Calculated offline"; color: ui.muted }
+    Copy {
+        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+        text:ui.loadMessage || (ui.lunar ? "Phase at "+ui.when(ui.lunar.computed)+" local" : "Calculating the Moon…")
+        color:ui.loadMessage ? App.Palette.warning : ui.muted
     }
     GridLayout {
         Layout.fillWidth: true
         Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
         columns: width < 600 ? 1 : 2
-        columnSpacing: 22
+        columnSpacing: 12
         rowSpacing: 18
-        App.ViewPanel {
-            appearance:"mission"
+        App.MissionPanel {
+            instrument:true
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            implicitHeight: 295
+            implicitHeight: Math.max(290,phaseBody.implicitHeight+28)
+            Layout.fillHeight:true
 
             ColumnLayout {
+                id:phaseBody
                 anchors.fill: parent
                 anchors.margins: 13
                 spacing: 3
-                Tag { text: "CURRENT PHASE" }
+                Tag { text: "CURRENT PHASE"; color:ui.cyan }
                 Copy { text: ui.lunar?.phase || "Calculating…"; font.pixelSize: 25; font.weight: Font.DemiBold }
                 RowLayout {
                     Layout.fillWidth: true
@@ -163,9 +162,11 @@ ColumnLayout {
             }
         }
         App.InstrumentCard {
+            radius:13; border.color:App.Palette.line
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            spacing: 7
+            Layout.fillHeight:true
+            spacing: 9
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -206,37 +207,48 @@ ColumnLayout {
                     (ui.lunar?.horizon?.set ? " · " + ui.lunar.horizon.set.direction : "") }
         }
     }
-    App.InstrumentCard {
-        Layout.fillWidth: true
-        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
-        spacing: 8
-        Tag { text: "DARKER-SKY WINDOWS AROUND FULL MOON"; color: ui.cyan }
-        ViewingList { Layout.fillWidth: true; windows: ui.full?.windows || [] }
-        Copy {
-            visible: ui.named
-            text: "Names follow common North American usage. Supermoon and micromoon use the nearest and farthest 10% of the orbit’s distance range around full phase."
-            color: ui.muted
-            font.pixelSize: 12
+    GridLayout {
+        Layout.fillWidth:true;Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+        columnSpacing:10;rowSpacing:10
+        columns:width>=780?4:width>=420?2:1
+        Repeater {
+            model:ui.lunar?.phases || []
+            App.MissionPanel {
+                id:phaseCard
+                required property var modelData
+                Layout.fillWidth:true;Layout.preferredWidth:1
+                implicitHeight:Math.max(86,phaseRow.implicitHeight+20)
+                RowLayout {
+                    id:phaseRow
+                    anchors {left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter;margins:10}
+                    MoonDisk {
+                        Layout.preferredHeight:52;Layout.preferredWidth:52
+                        fraction:phaseCard.modelData.name==="Full Moon"?1:phaseCard.modelData.name==="New Moon"?0:.5
+                        waxing:phaseCard.modelData.name==="First Quarter"
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth:true
+                        Copy {text:phaseCard.modelData.name;font.bold:true}
+                        Copy {text:ui.when(phaseCard.modelData.time,"d MMM · HH:mm");color:ui.muted;font.pixelSize:13}
+                    }
+                }
+            }
         }
     }
+    property bool aroundFull:false
     App.InstrumentCard {
-        Layout.fillWidth: true
-        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
-        spacing: 8
-        Tag { text: "NEXT DARKER-SKY WINDOWS"; color: ui.cyan }
-        ViewingList { Layout.fillWidth: true; windows: ui.lunar?.nextWindows || [] }
-    }
-    App.InstrumentCard {
-        Layout.fillWidth: true
-        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
-        spacing: 7
-        Tag { text: "UPCOMING PHASES" }
-        Repeater {
-            model: ui.lunar?.phases || []
-            delegate: Copy {
-                required property var modelData
-                text: modelData.name + " · " + ui.when(modelData.time) + " local"
-            }
+        radius:13;border.color:App.Palette.line
+        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+        Flow {
+            Layout.fillWidth:true;spacing:8
+            App.MissionAction {text:"Next viewing windows";selected:!ui.aroundFull;onClicked:ui.aroundFull=false}
+            App.MissionAction {text:"Around full Moon";selected:ui.aroundFull;onClicked:ui.aroundFull=true}
+        }
+        ViewingList { Layout.fillWidth:true;windows:ui.aroundFull ? ui.full?.windows || [] : ui.lunar?.nextWindows || [] }
+        Copy {
+            visible:ui.named && ui.aroundFull
+            text:"Names follow common North American usage. Supermoon and micromoon use the nearest and farthest 10% of the orbit’s distance range around full phase."
+            color:ui.muted;font.pixelSize:12
         }
     }
     Copy {

@@ -52,27 +52,20 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: 22
-        spacing: 8
-        App.PageHeader { eyebrow:"SKY"; title:qsTr("Meteor showers") }
+        Layout.fillWidth:true; Layout.leftMargin:22; Layout.rightMargin:22
+        spacing:7
         Copy {
-            text: page.catalog?.fixture ? qsTr("Nashville test location · fixture")
-                : qsTr("Saved observing location · times on your desktop clock")
-            color: App.Palette.muted
-        }
-        Copy {
-            text: qsTr("Viewing windows cover nights near each peak, with the Sun at least 18° below the horizon and the radiant at least 20° up. Clouds, light pollution and obstructions affect what you’ll see.")
+            text:qsTr("Near each peak  ·  Sun 18° or more below the horizon  ·  Radiant at least 20° up. Clouds, light pollution and obstructions can limit the view.")
             color: App.Palette.muted
         }
     }
 
     App.ToolBrowser {
+        mission:true; symbol:"flare"
         heading: qsTr("Showers")
         entries: page.catalog?.showers ?? []
         subtitle: row => row.activeStart+" – "+row.activeEnd
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             Layout.fillWidth: true
@@ -86,7 +79,11 @@ ColumnLayout {
                 anchors.margins: 18
                 spacing: 9
 
-                Copy { text: card.modelData.name; font.pixelSize: 23; font.bold: true }
+                App.SkyPortrait {
+                    subject:"meteors"; title:card.modelData.name
+                    caption:card.modelData.activeNow ? "ACTIVE SHOWER" : "METEOR SHOWER"
+                    detail:"Watch a wide patch of sky away from the radiant."
+                }
                 Copy { text: qsTr("Activity · %1 to %2%3").arg(card.modelData.activeStart || "—").arg(card.modelData.activeEnd || "—").arg(card.modelData.activeNow ? qsTr(" · Active now") : ""); color: App.Palette.accent }
                 Copy {
                     text: card.modelData.dateOnly
@@ -127,7 +124,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Button {
+                App.MissionAction {
                     text: qsTr("IMO calendar ↗")
                     onClicked: Qt.openUrlExternally(card.modelData.source)
                 }

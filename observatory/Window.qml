@@ -140,8 +140,10 @@ ShellRoot {
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
             readonly property bool atlas: ["star-chart","sky-finder","sky-view"].includes(pageId)
+            readonly property var astronomyPages: ["moon","planets","comets","meteors","eclipses"]
+            readonly property bool astronomy: astronomyPages.includes(pageId)
             readonly property bool tracking: ["orbit","live-orbit"].includes(pageId)
-            readonly property var shortcuts: atlas ? ["star-chart","sky-finder","sky-view"] : ["orbit","live-orbit","transits"]
+            readonly property var shortcuts: astronomy ? astronomyPages : pageId==="conditions" ? ["overview","conditions"] : atlas ? ["star-chart","sky-finder","sky-view"] : ["orbit","live-orbit","transits"]
             readonly property bool showingPlanets: pageId === "planets"
             readonly property bool ownScroll: ["planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
@@ -364,11 +366,11 @@ ShellRoot {
                     spacing: 8
                     Copy {
                         id: missionTitle
-                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.tracking ? "Orbit" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
-                        Layout.maximumWidth: Math.max(140,ui.width-690)
+                        Layout.maximumWidth: Math.max(ui.astronomy || ui.pageId==="conditions" ? 196 : 140,ui.width-690)
                         TextMetrics { id:titleMetrics; font:missionTitle.font; text:missionTitle.text }
                         Layout.minimumWidth: 0
                         maximumLineCount: 1; elide: Text.ElideRight
@@ -383,6 +385,11 @@ ShellRoot {
                         elide: Text.ElideRight
                     }
                     Item { Layout.fillWidth:true }
+                    Copy {
+                        visible:ui.astronomy && ui.width>=700
+                        text:sky.fixture ? "Nashville sample   ·   Local times" : "Active site   ·   Desktop time"
+                        font.pixelSize:14; color:ui.muted
+                    }
                     App.ActionButton {
                         visible: ["overview","conditions","sky-finder","my-night"].includes(ui.pageId)
                         Layout.maximumWidth: Math.min(330,ui.width*0.34)
@@ -412,25 +419,27 @@ ShellRoot {
                     Layout.fillWidth: true
                     Layout.leftMargin: streamlined ? 22 : ui.gutter; Layout.rightMargin: Layout.leftMargin
                     visible: ui.pageId !== "overview"
-                    readonly property bool streamlined: ui.atlas || ui.tracking
+                    readonly property bool streamlined: ui.atlas || ui.tracking || ui.astronomy || ui.pageId==="conditions"
+                    readonly property int threshold:ui.astronomy?665:640
                     id: sectionBar
                     Layout.topMargin: streamlined ? 0 : 6
                     Layout.bottomMargin: streamlined ? 12 : 10
                     RowLayout {
-                        visible: sectionBar.streamlined && sectionBar.width >= 640
+                        visible: sectionBar.streamlined && sectionBar.width >= sectionBar.threshold
                         Layout.fillWidth: true
                         spacing: 7
                         Repeater {
                             model: ui.shortcuts.filter(key=>ui.sectionPages.some(p=>p.id===key))
                             App.MissionAction {
                                 required property string modelData
-                                text: modelData==="orbit" ? "Pass tracks" : Navigation.page(modelData).label
+                                text: modelData==="meteors" ? "Meteors" : modelData==="overview" ? "Tonight" : modelData==="orbit" ? "Pass tracks" : Navigation.page(modelData).label
                                 selected: ui.pageId===modelData
                                 onClicked: ui.navigate(modelData)
                             }
                         }
                         App.MissionAction {
-                            text: ui.atlas ? "More sky  ▾" : "More tools  ▾"
+                            visible:ui.pageId!=="conditions"
+                            text: ui.atlas || ui.astronomy ? "More sky  ▾" : "More tools  ▾"
                             onClicked: extraPages.open()
                             Menu {
                                 id: extraPages
@@ -469,7 +478,7 @@ ShellRoot {
                     }
                     ComboBox {
                         id: pageChoice
-                        visible: sectionBar.streamlined ? sectionBar.width < 640 : ui.width < 720
+                        visible: sectionBar.streamlined ? sectionBar.width < sectionBar.threshold : ui.width < 720
                         Layout.fillWidth: true
                         Layout.minimumWidth: 100
                         implicitHeight: 42
@@ -774,30 +783,30 @@ ShellRoot {
             Component {
                 id: conditions
                 ColumnLayout {
-                    spacing: 18
-                    App.PageHeader {Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter;Layout.topMargin:ui.gutter;eyebrow:"TONIGHT";title:"Conditions"}
+                    spacing: 12
+
                     WholeNightConditions {
-                        Layout.leftMargin: ui.gutter
-                        Layout.rightMargin: ui.gutter
+                        Layout.leftMargin: 22
+                        Layout.rightMargin: 22
                         context: nightModel
                     }
-                    App.PageHeader {
-                        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
-                        eyebrow:"CONDITIONS";title:qsTr("Station viewing window")
+                    Copy {
+                        Layout.leftMargin:22;Layout.rightMargin:22
+                        text:qsTr("Station viewing window"); font.pixelSize:20; font.bold:true
                     }
                     Copy {
-                        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+                        Layout.leftMargin:22;Layout.rightMargin:22
                         visible: !ui.showPassConditions
                         text: nightModel.source === "active"
                             ? qsTr("No station viewing window for this night.")
                             : qsTr("Station conditions use the active location.")
                         color: ui.muted
                     }
-                    App.ViewPanel {
+                    App.MissionPanel {
                         visible: ui.showPassConditions
-                        appearance:"mission"
+
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
+                        Layout.leftMargin: 22; Layout.rightMargin: 22
                         implicitHeight: verdictText.implicitHeight + 28
                         Rectangle { width: 2; height: parent.height; color: ui.verdictColor }
                         ColumnLayout {
@@ -820,9 +829,10 @@ ShellRoot {
                         visible: ui.showPassConditions
                         columns: width < 580 ? 1 : 2
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
+                        Layout.leftMargin: 22; Layout.rightMargin: 22
                         rowSpacing: 12; columnSpacing: 12
                         App.InstrumentCard {
+                            radius:13; border.color:ui.line
                             Layout.fillWidth: true; Layout.preferredWidth: 1
                             spacing: 9
                             Tag { Layout.fillWidth: true; text: "CLOUD PROFILE · HIGHEST FORECAST VALUES" }
@@ -833,6 +843,7 @@ ShellRoot {
                             CloudLayer { Layout.fillWidth: true; caption: "Low"; amount: ui.aggregate("cloud_cover_low", false) }
                         }
                         App.InstrumentCard {
+                            radius:13; border.color:ui.line
                             Layout.fillWidth: true; Layout.preferredWidth: 1
                             spacing: 10
                             Tag {text:"VIEWING WINDOW"}
@@ -856,8 +867,8 @@ ShellRoot {
                     }
                     OpticalConditions {
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter
-                        Layout.rightMargin: ui.gutter
+                        Layout.leftMargin: 22
+                        Layout.rightMargin: 22
                         visible: extraWeather.checked && nightModel.weatherCurrent
                         hours: nightModel.weatherCurrent ? nightModel.dataSet.hours : []
                         weatherEnabled: sky.data?.settings?.weather === true
@@ -866,14 +877,15 @@ ShellRoot {
                     }
                     CheckBox {
                         id: extraWeather
-                        Layout.leftMargin: ui.gutter
+                        Layout.leftMargin: 22
                         visible: nightModel.weatherCurrent
                         text: qsTr("Show atmospheric details")
                         palette.windowText: ui.ink
                         palette.text: ui.ink
                     }
                     App.InstrumentCard {
-                        Layout.leftMargin:ui.gutter;Layout.rightMargin:ui.gutter
+                            radius:13; border.color:ui.line
+                        Layout.leftMargin:22;Layout.rightMargin:22
                         visible:ui.showPassConditions && ui.hours.length>0
                         Tag {text:qsTr("FORECAST HOURS · LOCAL TIME")}
                         Flow {
@@ -887,14 +899,15 @@ ShellRoot {
                         }
                     }
                     App.ActionButton {
-                        Layout.leftMargin:ui.gutter
+                        Layout.leftMargin:22
                         visible:ui.extendedPages&&!sky.fixture&&!ui.hours.length
                         text:qsTr("Weather download settings");onClicked:ui.navigate("settings")
                     }
                     App.InstrumentCard {
+                            radius:13; border.color:ui.line
                         visible: !sky.fixture
                         Layout.fillWidth: true
-                        Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
+                        Layout.leftMargin: 22; Layout.rightMargin: 22
                         spacing: 5
                         Tag { text: "OBSERVING ALERTS" }
                         Copy {
@@ -914,7 +927,7 @@ ShellRoot {
                             color: ui.muted
                         }
                     }
-                    Copy { Layout.fillWidth: true; Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter; Layout.bottomMargin: ui.gutter;
+                    Copy { Layout.fillWidth: true; Layout.leftMargin: 22; Layout.rightMargin: 22; Layout.bottomMargin: 22;
                         text: (sky.fixture ? "Sample area forecast." : "Area forecast.") + " Local cloud and obstructions may differ."; color: ui.muted; font.pixelSize: 13 }
                 }
             }

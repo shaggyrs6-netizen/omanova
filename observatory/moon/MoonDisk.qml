@@ -17,6 +17,11 @@ Canvas {
         ctx.reset()
         const x = width / 2, y = height / 2, r = Math.min(width, height) * 0.42
         if (r < 3) return
+        if (!App.Palette.themed && r>16) {
+            const halo=ctx.createRadialGradient(x,y,r*.9,x,y,r*1.19)
+            halo.addColorStop(0,"#4676a4");halo.addColorStop(1,"transparent")
+            ctx.fillStyle=halo;ctx.fillRect(0,0,width,height)
+        }
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
         ctx.fillStyle = App.Palette.themed ? App.Palette.field : "#172840"
@@ -28,6 +33,19 @@ Canvas {
         // Stylised surface shading keeps the disk readable near new Moon.
         function surface(fill) {
             ctx.fillStyle = fill
+            if(r>20){
+                ctx.save()
+                for(let i=0;i<145;i++){
+                    const d=r*.9*Math.sqrt((i+.5)/145)
+                    const px=x+Math.sin(i*2.4)*d,py=y+Math.cos(i*2.4)*d
+                    const cr=r*(.008+.004*(i%7))
+                    ctx.globalAlpha=.10;ctx.fillStyle=App.Palette.ink
+                    ctx.beginPath();ctx.arc(px,py+cr*.2,cr,0,Math.PI*2);ctx.fill()
+                    ctx.globalAlpha=.18;ctx.fillStyle=App.Palette.field
+                    ctx.beginPath();ctx.arc(px,py,cr,0,Math.PI*2);ctx.fill()
+                }
+                ctx.restore()
+            }
             for (const [dx, dy, size] of [[-0.32, -0.27, 0.22], [0.13, -0.4, 0.12],
                     [0.36, -0.05, 0.18], [-0.19, 0.23, 0.16], [0.2, 0.42, 0.11],
                     [-0.4, 0.42, 0.07]]) {

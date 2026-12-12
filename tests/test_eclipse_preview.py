@@ -4,7 +4,7 @@ import unittest
 from skyfield.api import load, load_file
 
 from astronomy import utc
-from observatory.eclipses.eclipses import ROOT, calculate
+from observatory.eclipses.eclipses import ROOT, calculate, obscuration
 
 
 class EclipsePreviewTests(unittest.TestCase):
@@ -25,6 +25,18 @@ class EclipsePreviewTests(unittest.TestCase):
         self.assert_near(event["visible"][0]["start"], "2028-01-26T13:36:00Z")
         self.assert_near(event["peak"], "2028-01-26T14:21:00Z")
         self.assert_near(event["visible"][0]["end"], "2028-01-26T15:11:00Z")
+
+    def test_diagrams_match_local_obscuration(self):
+        for event in self.events["solar"]:
+            d = event["diagram"]
+            covered = obscuration(d["offset"], 1, d["radius"])
+            self.assertAlmostEqual(100 * covered, event["coverage"], delta=0.051)
+        for event in self.events["lunar"]:
+            d = event["diagram"]
+            self.assertGreater(d["penumbra"], d["radius"])
+            self.assertLess(d["offset"], 1 + d["penumbra"])
+            if event["kind"] == "penumbral":
+                self.assertGreaterEqual(d["offset"], 1 + d["radius"])
 
     def test_lunar_moonrise_clipping_and_totality(self):
         first = self.events["lunar"][0]

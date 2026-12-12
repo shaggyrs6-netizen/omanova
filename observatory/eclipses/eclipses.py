@@ -122,6 +122,7 @@ def calculate(eph, ts, place, now):
         solar.append({"kind": kind, "peak": iso(peak), "visible": stamp_windows(visible),
                       "central": stamp_windows(inner_visible),
                       "look": describe(sun_position(look_time), look),
+                      "diagram": {"offset": float(separation / r_sun), "radius": float(r_moon / r_sun)},
                       "coverage": round(100 * obscuration(separation, r_sun, r_moon), 1)})
 
     def lunar_geometry(t):
@@ -153,7 +154,10 @@ def calculate(eph, ts, place, now):
         # A horizon-clipped maximum is often hard to spot in twilight or haze.
         clear = clip_to_horizon(ts, phases[strongest], lambda t: altitude(moon_position, t), 5, now)
         look = closest(clear or phases[strongest], lambda t: lunar_geometry(t)[0])
-        lunar.append({"kind": ("penumbral", "partial", "total")[strongest],
+        distance, radius, penumbra, umbra = lunar_geometry(ts.from_datetime(look))
+        lunar.append({"diagram": {"offset": float(distance / radius), "radius": float(umbra / radius),
+                                  "penumbra": float(penumbra / radius)},
+                      "kind": ("penumbral", "partial", "total")[strongest],
                       "globalKind": ("penumbral", "partial", "total")[kind],
                       "peak": iso(nominal), "visible": stamp_windows(phases[0]),
                       "partial": stamp_windows(phases[1]) if len(phases) > 1 else [],

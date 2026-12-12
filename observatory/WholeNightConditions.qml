@@ -6,6 +6,7 @@ import QtQuick.Layouts
 
 App.InstrumentCard {
     id: card
+    radius:13; border.color:App.Palette.line
     required property var context
     readonly property var night: context.current ? context.dataSet : null
     readonly property var hours: night?.hours ?? []
@@ -37,10 +38,24 @@ App.InstrumentCard {
         font.pixelSize: 14
         color: App.Palette.muted
     }
-    Caption { text: qsTr("Whole-night conditions"); font.pixelSize: 22; font.bold: true; color: App.Palette.ink }
+    RowLayout {
+        Layout.fillWidth:true
+        Caption {text:"Whole night";font.pixelSize:21;font.bold:true;color:App.Palette.ink}
+        App.MissionAction {
+            id:tableToggle
+            checkable:true;selected:checked
+            text:checked ? "Hide table" : "Hourly table"
+            enabled:!!card.hours.length
+        }
+    }
     Caption {
         text: card.night ? qsTr("Sunset %1 · sunrise %2").arg(card.night.sunsetLabel || "—").arg(card.night.sunriseLabel || "—")
                          : card.context.error || qsTr("Calculating the selected night…")
+    }
+    NightProfile {
+        Layout.fillWidth:true; visible:!!card.hours.length
+        hours:card.hours; weatherCurrent:card.context.weatherCurrent
+        now:card.context.skyModel.now
     }
     Caption {
         visible: !!card.night
@@ -49,14 +64,14 @@ App.InstrumentCard {
             : card.night?.weatherNote || ""
     }
     Caption {
-        visible: !!card.night
+        visible: !!card.night && tableToggle.checked
         text: qsTr("Cloud layers are percentages. Seeing and transparency are estimates. A dash means unknown.")
     }
 
     Flickable {
         id: grid
         Layout.fillWidth: true
-        visible: !!card.hours.length
+        visible: tableToggle.checked && !!card.hours.length
         implicitHeight: table.implicitHeight + (contentWidth > width ? 12 : 0)
         contentWidth: card.tableWidth
         contentHeight: height

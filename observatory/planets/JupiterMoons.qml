@@ -15,6 +15,7 @@ ColumnLayout {
         (clock < Date.parse(dataSet.generated) || clock - Date.parse(dataSet.generated) >= 1800000)
     readonly property bool fixture: Quickshell.env("OMASKY_FIXTURE") === "1"
     readonly property string resultPath: Quickshell.env("OMASKY_PLANETS") + ".jupiter"
+    Layout.topMargin:12
     spacing: 12
     function stamp(value) { return Qt.formatDateTime(new Date(value), "ddd d MMM · HH:mm") }
     function refresh() { if (!calculator.running) { fault = ""; dataSet = null; calculator.running = true } }
@@ -48,9 +49,10 @@ ColumnLayout {
         }
     }
     App.InstrumentCard {
+        radius:13; border.color:App.Palette.line
         Layout.leftMargin: 22
         Layout.rightMargin: 22
-        App.PageHeader { title: qsTr("Jupiter’s moons"); eyebrow: qsTr("NEXT THREE DAYS") }
+        App.SkyPortrait {subject:"Jupiter";title:"Jupiter’s moons";caption:panel.fixture?"THREE-DAY SAMPLE · JAN 2027":"NEXT THREE DAYS";detail:"Moon and shadow transits"}
         Copy {
             text: qsTr("Estimated moon and shadow transits. Local windows require Jupiter at least 20° up, twilight or darkness, and a clear saved horizon. Shadow times approximate the centre crossing the disk. Weather and telescope performance can affect the view.")
             color: App.Palette.muted
@@ -63,11 +65,11 @@ ColumnLayout {
         Flow {
             Layout.fillWidth: true
             spacing: 10
-            App.ActionButton {
+            App.MissionAction {
                 text: panel.localOnly ? qsTr("Show all predicted events") : qsTr("Show local windows only")
                 onClicked: panel.localOnly = !panel.localOnly
             }
-            App.ActionButton { text: qsTr("Recalculate"); enabled: !calculator.running; onClicked: panel.refresh() }
+            App.MissionAction { text: qsTr("Recalculate"); enabled: !calculator.running; onClicked: panel.refresh() }
         }
         Copy { visible: calculator.running || !!panel.fault; text: panel.fault || qsTr("Calculating locally…"); color: App.Palette.muted }
         Copy {
@@ -79,6 +81,7 @@ ColumnLayout {
     Repeater {
         model: panel.dataSet?.events.filter(row => !panel.localOnly || row.windows.length) || []
         App.InstrumentCard {
+        radius:13; border.color:App.Palette.line
             required property var modelData
             Layout.leftMargin: 22
             Layout.rightMargin: 22

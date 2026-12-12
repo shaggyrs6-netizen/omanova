@@ -39,8 +39,7 @@ ColumnLayout {
         font.pixelSize: 23
         font.bold: true
     }
-    component Card: App.ViewPanel {
-        appearance:"mission"
+    component Card: App.MissionPanel {
         Layout.fillWidth: true
         Layout.leftMargin: 22
         Layout.rightMargin: 22
@@ -49,13 +48,14 @@ ColumnLayout {
 
     component ViewTab: TabButton {
         id: tab
-        implicitHeight: 42
+        implicitHeight: 44
         contentItem: Text {
             text: tab.text
             color: tab.checked ? App.Palette.ink : App.Palette.muted
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 15
+            font.pixelSize: tab.width < 150 ? 12 : 15
+            wrapMode:Text.Wrap
             font.bold: tab.checked
         }
         background: Rectangle {
@@ -93,18 +93,6 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: 22
-        spacing: 7
-        App.PageHeader { eyebrow:"SKY"; title:qsTr("Planets & conjunctions") }
-        Copy {
-            color: App.Palette.muted
-            text: page.dataSet?.fixture ? qsTr("Nashville test location · fixture")
-                : qsTr("Saved observing location · times on your desktop clock")
-        }
-    }
-
     TabBar {
         Layout.fillWidth: true
         Layout.leftMargin: 22
@@ -133,7 +121,7 @@ ColumnLayout {
             spacing: 12
             Copy {
                 visible: page.section !== 2
-                Layout.margins: 22
+                Layout.leftMargin:22;Layout.rightMargin:22;Layout.topMargin:12
                 color: App.Palette.muted
                 text: page.loadError || (!page.dataSet ? qsTr("Loading viewing windows…") :
                     page.section === 0
@@ -149,8 +137,11 @@ ColumnLayout {
             }
 
             App.ToolBrowser {
+        mission:true; symbol:"public"
                 heading: qsTr("Planets")
-                entries: page.section === 0 ? page.dataSet?.highlights ?? [] : []
+                subtitle:row=>row.windows.length ? page.span(row.windows[0].start,row.windows[0].end) : qsTr("No local window")
+                entries: page.section === 0 ? (page.dataSet?.highlights || []).slice().sort((a,b)=>
+                    (Date.parse(a.windows[0]?.start)||Infinity)-(Date.parse(b.windows[0]?.start)||Infinity)) : []
                 detail: Card {
                     Layout.leftMargin:0;Layout.rightMargin:0
                     id: planet
@@ -161,11 +152,19 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 6
-                        Heading { text: planet.modelData.name }
+                        App.SkyPortrait {
+                            subject:planet.modelData.name; title:subject; caption:"PLANET"
+                            detail:planet.modelData.windows.length ? "Local viewing window" : "Outside the viewing limits"
+                        }
                         Copy {
                             visible: !planet.modelData.windows.length
                             text: qsTr("No suitable window in the next 24 hours.")
                             color: App.Palette.muted
+                        }
+                        PlanetTimeline {
+                            Layout.fillWidth:true
+                            origin:page.dataSet?.computed || ""
+                            windows:planet.modelData.windows
                         }
                         Repeater {
                             model: planet.modelData.windows
@@ -178,10 +177,9 @@ ColumnLayout {
                                     color: App.Palette.accent
                                     text: page.span(period.modelData.start, period.modelData.end)
                                 }
-                                Copy {
-                                    text: qsTr("Highest around %1 · %2")
-                                        .arg(page.stamp(period.modelData.time, "HH:mm"))
-                                        .arg(page.position(period.modelData))
+                                App.LookBearing {
+                                    point:period.modelData
+                                    label:qsTr("Highest around %1").arg(page.stamp(period.modelData.time,"HH:mm"))
                                 }
                             }
                         }
@@ -190,6 +188,7 @@ ColumnLayout {
             }
 
             App.ToolBrowser {
+        mission:true; symbol:"public"
                 heading: qsTr("Conjunctions")
                 entries: page.section === 1 ? page.dataSet?.pairings ?? [] : []
                 subtitle: row => page.stamp(row.peak)
@@ -205,6 +204,7 @@ ColumnLayout {
                         anchors.margins: 16
                         spacing: 6
                         Heading { text: pairing.modelData.name }
+                        Copy {text:pairing.viewing ? "Local viewing opportunity" : "No local window";color:pairing.viewing?App.Palette.accent:App.Palette.warning}
                         Copy {
                             color: App.Palette.muted
                             text: qsTr("Closest approach · %1 · %2 apart")
@@ -225,9 +225,9 @@ ColumnLayout {
                         }
                         Repeater {
                             model: pairing.viewing?.positions ?? []
-                            delegate: Copy {
+                            delegate: App.LookBearing {
                                 required property var modelData
-                                text: qsTr("%1 · %2").arg(modelData.name).arg(page.position(modelData))
+                                point:modelData;label:modelData.name
                             }
                         }
                     }
@@ -236,7 +236,7 @@ ColumnLayout {
 
             Copy {
                 visible: page.section === 1 && page.dataSet && !page.dataSet.pairings.length
-                Layout.margins: 22
+                Layout.leftMargin:22;Layout.rightMargin:22;Layout.topMargin:12
                 text: qsTr("No close pairings meet these limits in the next 30 days.")
             }
             Item { implicitHeight: 12 }

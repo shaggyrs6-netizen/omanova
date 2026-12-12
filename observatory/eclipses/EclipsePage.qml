@@ -57,8 +57,7 @@ ColumnLayout {
             }
         }
     }
-    component EclipseCard: App.ViewPanel {
-            appearance:"mission"
+    component EclipseCard: App.MissionPanel {
         id: card
         required property var modelData
         property bool solar: false
@@ -73,16 +72,16 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 18
             spacing: 7
-            Copy {
-                text: qsTr("%1 · %2").arg(page.phaseName(card.modelData.kind))
-                    .arg(page.when(card.modelData.look.time, "ddd d MMM yyyy"))
-                font.pixelSize: 21
-                font.bold: true
+            App.SkyPortrait {
+                diagram:card.modelData.diagram || null
+                subject:card.solar?"solar":"lunar"
+                title:page.phaseName(card.modelData.kind)+" · "+page.when(card.modelData.look.time,"d MMM yyyy")
+                caption:card.solar?"SOLAR ECLIPSE":"LUNAR ECLIPSE"
+                detail:(card.solar?"Local maximum  ":"Greatest eclipse  ")+page.when(card.modelData.peak)
             }
             Copy {
-                text: card.solar ? qsTr("Local maximum · %1").arg(page.when(card.modelData.peak))
-                    : qsTr("Greatest eclipse · %1").arg(page.when(card.modelData.peak))
-                color: App.Palette.muted
+                text:"At the suggested time · schematic orientation"
+                font.pixelSize:12;color:App.Palette.muted
             }
             WindowRows { label: qsTr("Visible window"); windows: card.modelData.visible }
             WindowRows {
@@ -144,15 +143,8 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: 22
-        spacing: 8
-        App.PageHeader { eyebrow:"SKY"; title:qsTr("Eclipses") }
-        Copy {
-            text: page.catalog?.fixture ? qsTr("Nashville test location · fixture")
-                : qsTr("Saved observing location · times on your desktop clock")
-            color: App.Palette.muted
-        }
+        Layout.fillWidth:true; Layout.leftMargin:22; Layout.rightMargin:22
+        spacing:7
         Copy {
             text: qsTr("Local solar and lunar eclipses through 2029. The viewing windows account for sunrise, sunset, moonrise and moonset on an unobstructed horizon. Times are approximate.")
             color: App.Palette.muted
@@ -163,11 +155,17 @@ ColumnLayout {
         }
     }
 
-    Section { text: qsTr("Solar eclipses") }
+    property bool solarTab: true
+    RowLayout {
+        Layout.leftMargin:22;Layout.rightMargin:22
+        App.MissionAction { text:"Solar"; selected:page.solarTab; onClicked:page.solarTab=true }
+        App.MissionAction { text:"Lunar"; selected:!page.solarTab; onClicked:page.solarTab=false }
+    }
     Rectangle {
         Layout.fillWidth: true
         Layout.leftMargin: 22
         Layout.rightMargin: 22
+        visible:page.solarTab
         implicitHeight: safety.implicitHeight + 32
         radius: 12
         color: App.Palette.surface
@@ -181,15 +179,16 @@ ColumnLayout {
             Copy {
                 text: qsTr("Use ISO 12312-2 eclipse glasses or a safe handheld solar viewer throughout partial or annular phases. Sunglasses are unsafe. Cameras, binoculars and telescopes require a purpose-made solar filter over the front of the optics.")
             }
-            Button {
+            App.MissionAction {
                 text: qsTr("NASA eclipse safety ↗")
                 onClicked: Qt.openUrlExternally("https://science.nasa.gov/eclipses/safety/")
             }
         }
     }
     App.ToolBrowser {
+        mission:true; symbol:"contrast"
         heading: qsTr("Solar dates")
-        entries: page.catalog?.solar ?? []
+        entries: page.solarTab ? page.catalog?.solar ?? [] : []
         label: row => page.phaseName(row.kind)
         subtitle: row => page.when(row.peak,"ddd d MMM yyyy")
         detail: EclipseCard { Layout.leftMargin:0;Layout.rightMargin:0;solar:true }
@@ -197,20 +196,22 @@ ColumnLayout {
     Copy {
         Layout.leftMargin: 22
         Layout.rightMargin: 22
-        visible: !!page.catalog && !page.catalog.solar.length
+        visible: page.solarTab && !!page.catalog && !page.catalog.solar.length
         text: qsTr("No visible solar eclipses in this forecast.")
     }
 
-    Section { text: qsTr("Lunar eclipses") }
+
     Copy {
         Layout.leftMargin: 22
         Layout.rightMargin: 22
+        visible:!page.solarTab
         text: qsTr("Lunar eclipses are safe to watch with the naked eye.")
         color: App.Palette.muted
     }
     App.ToolBrowser {
+        mission:true; symbol:"contrast"
         heading: qsTr("Lunar dates")
-        entries: page.catalog?.lunar ?? []
+        entries: !page.solarTab ? page.catalog?.lunar ?? [] : []
         label: row => page.phaseName(row.kind)
         subtitle: row => page.when(row.peak,"ddd d MMM yyyy")
         detail: EclipseCard { Layout.leftMargin:0;Layout.rightMargin:0 }
@@ -218,7 +219,7 @@ ColumnLayout {
     Copy {
         Layout.leftMargin: 22
         Layout.rightMargin: 22
-        visible: !!page.catalog && !page.catalog.lunar.length
+        visible: !page.solarTab && !!page.catalog && !page.catalog.lunar.length
         text: qsTr("No visible lunar eclipses in this forecast.")
     }
     Item { implicitHeight: 12 }

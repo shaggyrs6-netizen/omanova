@@ -77,15 +77,8 @@ ColumnLayout {
     }
 
     ColumnLayout {
-        Layout.fillWidth: true
-        Layout.margins: 22
-        spacing: 8
-        App.PageHeader { eyebrow:"SKY"; title:qsTr("Comets") }
-        Copy {
-            text: page.catalog?.fixture ? qsTr("Nashville test location · fixture")
-                : qsTr("Saved observing location · times on your desktop clock")
-            color: App.Palette.muted
-        }
+        Layout.fillWidth:true; Layout.leftMargin:22; Layout.rightMargin:22
+        spacing:7
         App.CometExpiry { runtime: page.tool; clockOverride: page.catalog?.fixture ? Date.parse(page.catalog.computed) : page.clock }
         Copy {
             visible: page.available
@@ -109,11 +102,11 @@ ColumnLayout {
     }
 
     App.ToolBrowser {
+        mission:true; symbol:"blur_on"
         heading: qsTr("Comets")
         entries: page.available ? page.catalog.targets : []
         subtitle: row => page.optics(row.equipment)
-        detail: App.ViewPanel {
-            appearance:"mission"
+        detail: App.MissionPanel {
             id: card
             required property var modelData
             Layout.fillWidth: true
@@ -126,8 +119,10 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 18
                 spacing: 8
-                Copy { text: card.modelData.name; font.pixelSize: 23; font.bold: true }
-                Copy { text: page.optics(card.modelData.equipment); color: App.Palette.warning }
+                App.SkyPortrait {
+                    subject:"comet";title:card.modelData.name;caption:"COMET"
+                    detail:page.optics(card.modelData.equipment)
+                }
                 Copy {
                     text: qsTr("Reported magnitude %1 · %2 · %3 UTC")
                         .arg(card.modelData.magnitude.toLocaleString(Qt.locale(), "f", 1))
@@ -151,11 +146,9 @@ ColumnLayout {
                             text: page.span(period.modelData.start, period.modelData.end)
                             color: App.Palette.accent
                         }
-                        Copy {
-                            text: qsTr("Look around %1 · %2 (%3°) · %4° up")
-                                .arg(page.stamp(period.modelData.time, "HH:mm")).arg(period.modelData.direction)
-                                .arg(period.modelData.azimuth).arg(period.modelData.altitude)
-                            font.bold: true
+                        App.LookBearing {
+                            point:period.modelData
+                            label:qsTr("Look around %1").arg(page.stamp(period.modelData.time,"HH:mm"))
                         }
                         Copy {
                             text: qsTr("%1 · Moon %2")
@@ -166,7 +159,7 @@ ColumnLayout {
                         }
                     }
                 }
-                Button {
+                App.MissionAction {
                     text: qsTr("COBS observations ↗")
                     onClicked: Qt.openUrlExternally("https://cobs.si/obs_list?id=" + card.modelData.cobs)
                 }
