@@ -80,6 +80,15 @@ elif [[ $2 == list ]]; then
  else
   echo '[{"id":"io.github.shaggyrs6-netizen.omanova"}]'
  fi
+elif [[ $2 == enable ]]; then
+ count=$(cat "$QA/enable-count" 2>/dev/null || echo 0)
+ count=$((count + 1))
+ echo "$count" >"$QA/enable-count"
+ if [[ -f "$QA/enable-never" ]] || { [[ -f "$QA/enable-busy" ]] && ((count < 3)); }; then
+  echo 'omarchy-shell is not responding' >&2
+  exit 1
+ fi
+ echo "Enabled io.github.shaggyrs6-netizen.omanova"
 fi
 ''')
         self.script(self.bin / 'uv', '#!/bin/bash\nexit 0\n')
@@ -198,6 +207,25 @@ printf '%s\\n' "$*" >"$QA/sudo-called"
         result = self.run_install(input='y\n')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.root / 'sudo-called').read_text().strip(), 'pacman -S --needed uv')
+
+    def test_busy_shell_enable_is_retried(self):
+        (self.root / 'enable-busy').touch()
+        result = self.run_install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Enabled io.github.shaggyrs6-netizen.omanova', result.stdout)
+        self.assertEqual((self.root / 'enable-count').read_text().strip(), '3')
+        self.assertTrue((self.root / 'running').exists())
+        self.assertTrue((self.home / '.config/systemd/user/omanova-worker.service').is_file())
+
+    def test_unanswered_enable_stops_with_recovery_instructions(self):
+        (self.root / 'enable-never').touch()
+        result = self.run_install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.root / 'enable-count').read_text().strip(), '3')
+        self.assertIn('did not confirm the widget', result.stderr)
+        self.assertIn('omarchy plugin enable io.github.shaggyrs6-netizen.omanova', result.stderr)
+        self.assertIn('rescanPlugins', result.stderr)
+        self.assertNotIn('OMANOVA is ready', result.stdout)
 
     def test_foreground_worker_refused(self):
         import fcntl

@@ -187,7 +187,27 @@ if (( ! discovered )); then
     printf 'Omarchy has not discovered the widget yet. Run omarchy-shell shell rescanPlugins, then retry the installer. Login startup was not changed.\n' >&2
     exit 1
 fi
-omarchy plugin enable "$id"
+# The shell acknowledges enablePlugin over IPC, and a shell that is reloading a
+# plugin or rescanning QML can answer later than the IPC client's two-second
+# default. That reads as a refusal while the widget was in fact added, leaving
+# the install half done. Retry with a longer budget before giving up.
+enabled=0
+message=
+for ((attempt=0; attempt<3; attempt++)); do
+    if message=$(OMARCHY_SHELL_IPC_TIMEOUT="${OMARCHY_SHELL_IPC_TIMEOUT:-20s}" \
+        omarchy plugin enable "$id" 2>&1); then
+        printf '%s\n' "$message"
+        enabled=1
+        break
+    fi
+    sleep 2
+done
+if (( ! enabled )); then
+    printf 'Omarchy did not confirm the widget: %s\n' "${message:-omarchy plugin enable failed}" >&2
+    printf 'The widget is installed but not placed. Retry with: omarchy plugin enable %s\n' "$id" >&2
+    printf 'If it is still unknown, run: omarchy-shell shell rescanPlugins\n' >&2
+    exit 1
+fi
 
 if [[ ! -e "$unit" ]]; then
     install -Dm644 systemd/omanova-worker.service "$unit"
