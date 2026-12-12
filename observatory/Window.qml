@@ -32,6 +32,7 @@ ShellRoot {
     id: shell
     property Core.SkyState stateModel: Core.SkyState { id: sky;applyEquipmentProfile:true }
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
+    readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
     property bool compactOpen: false
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
@@ -62,10 +63,10 @@ ShellRoot {
 
     FloatingWindow {
         id: window
-        title: shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
+        title: shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
         color: (ui.pageId === "overview" || ui.pageId === "orbit") && !App.Palette.themed ? "#060e19" : App.Palette.background
-        implicitWidth: 1050
-        implicitHeight: 700
+        implicitWidth: 1100
+        implicitHeight: 760
         minimumSize: Qt.size(360, 400)
         onVisibleChanged: if (!visible) Qt.quit()
         Shortcut {
@@ -133,7 +134,8 @@ ShellRoot {
             readonly property var screenItem: screenLoader.item
             readonly property bool extendedPages: !sky.fixture || shell.settingsTrial
             readonly property var tabs: Navigation.available(extendedPages).sort((a,b) => a.legacy-b.legacy).map(p => p.label)
-            property string pageId: shell.settingsTrial ? "settings" : "overview"
+            property bool panorama: false
+            property string pageId: shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
@@ -184,6 +186,8 @@ ShellRoot {
             }
             function navigate(id) {
                 if (!Navigation.available(extendedPages).some(p => p.id === id)) return false
+                nightPicker.editing = false
+                panorama = false
                 if (pageId !== id) {
                     pageId = id
                     scroll.contentItem.contentY = 0
@@ -325,57 +329,85 @@ ShellRoot {
                 }
             }
 
+            function showHorizon() {
+                navigate("overview")
+                panorama = true
+                scroll.contentItem.contentY = 0
+            }
+            MissionBar {
+                id: rail
+                host: ui
+                height: parent.height
+                panorama: ui.panorama
+                onChoose: key => {
+                    if (key === "session") sessionLoader.active = true
+                    else if (key === "panorama") ui.showHorizon()
+                    else {
+                        ui.navigate(key)
+                        if (key === "trips" && tripsLoader.item) tripsLoader.item.tab = 1
+                    }
+                }
+            }
             ColumnLayout {
                 anchors.fill: parent
+                anchors.leftMargin: rail.width
                 spacing: 0
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: ui.gutter
-                    Layout.rightMargin: ui.gutter
-                    Layout.topMargin: 14
-                    Layout.bottomMargin: 12
-                    spacing: 12
-                    Rectangle {
-                        implicitWidth: 29; implicitHeight: 29; radius: 15
-                        color: "transparent"; border.color: ui.accent
-                        Rectangle { anchors.centerIn: parent; width: 7; height: 7; radius: 4; color: ui.accent }
+                    Layout.leftMargin: width < 500 ? 8 : 22
+                    Layout.rightMargin: Layout.leftMargin
+                    Layout.preferredHeight: 73
+                    spacing: 8
+                    Copy {
+                        id: missionTitle
+                        text: ui.panorama ? "Horizon View" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        font.pixelSize: ui.width < 760 ? 18 : 28
+                        font.bold: true
+                        Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
+                        Layout.maximumWidth: Math.max(140,ui.width-690)
+                        TextMetrics { id:titleMetrics; font:missionTitle.font; text:missionTitle.text }
+                        Layout.minimumWidth: 0
+                        maximumLineCount: 1; elide: Text.ElideRight
                     }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Copy { text: "OMANOVA"; font.letterSpacing: 3; font.weight: Font.DemiBold }
-                        Tag { text: "LOCAL OBSERVATORY" }
-                    }
-                    Item { Layout.fillWidth: true }
                     Tag {
-                        text: ui.width < 500 ? (sky.fixture ? "SAMPLE" : !sky.data ? "WAITING" : sky.snapshotStale ? "STALE" : "CURRENT") : sky.fixture ? "OFFLINE FIXTURE" : sky.runtimeStatus.toUpperCase()
-                        color: ui.snapshotStale ? ui.amber : ui.accent
+                        text: sky.fixture ? "Sample" : sky.runtimeStatus
+                        padding: 6
+                        Rectangle { anchors.fill:parent; color:"transparent"; border.color:ui.line; radius:6 }
+                        color: ui.snapshotStale ? ui.amber : ui.muted
+                        visible: ui.width > 690
+                        Layout.maximumWidth: 180
+                        elide: Text.ElideRight
                     }
-                }
-                Rule {}
-                Flow {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
-                    spacing: 4
-                    Repeater {
-                        model: Navigation.groups.filter(g => Navigation.sectionPages(g.id, ui.extendedPages).length)
-                        App.ActionButton {
-                            required property var modelData
-                            text: modelData.label
-                            Accessible.description: ui.sectionId === modelData.id ? "Current section" : "Open section"
-                            onClicked: if (ui.sectionId !== modelData.id) ui.navigate(Navigation.sectionPages(modelData.id, ui.extendedPages)[0].id)
-                            background: Rectangle {
-                                radius: 6
-                                color: ui.sectionId === modelData.id ? App.Palette.button : "transparent"
-                                border.width: parent.visualFocus ? 3 : 1; border.color: parent.visualFocus ? ui.accent : ui.sectionId === modelData.id ? ui.line : "transparent"
-                                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: ui.sectionId === modelData.id ? ui.accent : "transparent" }
-                            }
-                        }
+                    Item { Layout.fillWidth:true }
+                    App.ActionButton {
+                        visible: ["overview","conditions","sky-finder","my-night"].includes(ui.pageId)
+                        Layout.maximumWidth: Math.min(330,ui.width*0.34)
+                        text: ui.width < 640 ? "Night ▾" : nightModel.current ?
+                            (sky.fixture && nightModel.source === "active" ? sky.data?.place?.name : nightModel.dataSet.placeName)
+                            + "  ▾    " + Qt.formatDate(new Date(nightModel.dataSet.night+"T12:00:00"),"ddd d MMM") + "  ▾" : "Night & location ▾"
+                        Accessible.name: "Night and location"
+                        onClicked: { if (nightPicker.visible) nightPicker.editing=false; else nightPicker.beginEdit() }
+                        contentItem: Text { text: parent.text; textFormat: Text.PlainText; elide: Text.ElideMiddle; verticalAlignment: Text.AlignVCenter; color: ui.muted; font.pixelSize:14 }
+                        background: Rectangle { radius: 6; color: parent.hovered ? App.Palette.hover : "transparent"; border.color: parent.visualFocus ? ui.accent : "transparent" }
+                    }
+                    Copy {
+                        visible: ui.width > 810 && nightModel.current && ["overview","conditions","sky-finder","my-night"].includes(ui.pageId)
+                        text: nightModel.current ? nightModel.currentTime : ""
+                        font.family: "monospace"; font.pixelSize: 15
+                    }
+                    App.ActionButton {
+                        visible: ui.extendedPages
+                        text: "search"; Accessible.name: "Search Sky Finder"
+                        implicitWidth: 40
+                        contentItem: Text { text: "search"; font.family: "Material Symbols Outlined"; font.pixelSize: 22; color: ui.ink; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+                        background: Rectangle { radius: 6; color: parent.visualFocus || parent.hovered ? App.Palette.hover : "transparent" }
+                        onClicked: { ui.navigate("sky-finder"); Qt.callLater(()=>finderLoader.item?.focusSearch()) }
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: ui.gutter; Layout.rightMargin: ui.gutter
+                    visible: ui.pageId !== "overview"
                     Layout.topMargin: 6; Layout.bottomMargin: 10
                     Flow {
                         visible: ui.width >= 720
@@ -432,13 +464,13 @@ ShellRoot {
                         }
                     }
                 }
-                Rule {}
                 NightSelection {
+                    id: nightPicker
                     Layout.fillWidth: true
                     Layout.leftMargin: ui.gutter
                     Layout.rightMargin: ui.gutter
                     Layout.bottomMargin: 4
-                    visible: ["overview", "conditions", "sky-finder", "my-night"].includes(ui.pageId)
+                    visible: editing
                     context: nightModel
                 }
                 ScrollView {
@@ -459,6 +491,7 @@ ShellRoot {
                 Loader {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    id: tripsLoader
                     visible: ui.pageId === "trips"
                     active: visible
                     sourceComponent: Component { TripsPages.TripPage {} }
@@ -612,6 +645,10 @@ ShellRoot {
                 id: overview
                 TonightPage {
                     sky: ui.skyModel
+                    panorama: ui.panorama
+                    onShowHorizon: ui.showHorizon()
+                    onPlan: sessionLoader.active=true
+                    onNavigate: key=>ui.navigate(key)
                     night: nightModel
                     canAddToNight:ui.extendedPages
                     onAddToNight:key=>ui.addToNight("event",key)

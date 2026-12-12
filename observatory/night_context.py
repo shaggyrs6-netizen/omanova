@@ -106,6 +106,7 @@ def build(state, snapshot, now=None, *, selection=None):
         fetched = None
         note = 'No cached weather covers the selected night.'
     return {'location_id':active_place['id'] if active_place and source == 'active' else None,
+            'nowOffset':int(local.utcoffset().total_seconds()/60), 'nowZone':local.tzname(),
             'source':source, 'placeName':place.get('name') if selection is not None else None,
             'sunsetLabel': utc(sets[0]).astimezone(timezone).strftime('%H:%M') if sets else None,
             'sunriseLabel': utc(rises[0]).astimezone(timezone).strftime('%H:%M') if rises else None, 'generated':iso(now), 'night':str(day), 'zone':zone,

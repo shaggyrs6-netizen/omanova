@@ -15,6 +15,13 @@ ColumnLayout {
     ]
     spacing: 5
 
+    function beginEdit() {
+        site.currentIndex = places.findIndex(place => place.id === context.source)
+        date.text = context.requestedNight
+        error = ""
+        editing = true
+    }
+
     function apply() {
         error = ""
         if (context.select(places[site.currentIndex].id, date.text.trim())) editing = false
@@ -41,11 +48,7 @@ ColumnLayout {
             implicitHeight: 34
             text: bar.editing ? qsTr("Close") : qsTr("Night & location")
             onClicked: {
-                if (!bar.editing) {
-                    site.currentIndex = bar.places.findIndex(place => place.id === bar.context.source)
-                    date.text = bar.context.requestedNight
-                    bar.error = ""
-                }
+                if (!bar.editing) { bar.beginEdit(); return }
                 bar.editing = !bar.editing
             }
         }

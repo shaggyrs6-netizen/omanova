@@ -6,6 +6,7 @@ import Quickshell.Io
 
 Item {
     id: globe
+    property bool overview: false
     property var observer: null
     property var selected: null
     property var sample: null
@@ -115,7 +116,7 @@ Item {
             c.clip()
 
             c.strokeStyle = App.Palette.line
-            c.globalAlpha = globe.textured ? .42 : 1
+            c.globalAlpha = globe.textured ? (globe.overview ? .09 : .42) : 1
             c.lineWidth = 1
             c.beginPath()
             for (let lat = -60; lat <= 60; lat += 30)
@@ -135,7 +136,10 @@ Item {
             c.globalAlpha = 1
 
             c.strokeStyle = globe.textured ? "#d5e8ff" : App.Palette.muted
-            c.setLineDash([4, 5])
+            if (globe.overview) {
+                c.strokeStyle = globe.accent
+                c.lineWidth = 1.8
+            } else c.setLineDash([4, 5])
             c.beginPath()
             line(selected?.track || [])
             c.stroke()
@@ -160,8 +164,13 @@ Item {
             }
             if (sample) {
                 const station = project(sample.lon, sample.lat)
-                if (station.front)
-                    StationGlyph.draw(c, station.x, station.y, 25, globe.accent, App.Palette.background)
+                if (station.front) {
+                    c.save()
+                    c.translate(station.x,station.y)
+                    if (globe.overview) c.rotate(-.48)
+                    StationGlyph.draw(c, 0, 0, 25, globe.accent, App.Palette.background)
+                    c.restore()
+                }
             }
         }
     }

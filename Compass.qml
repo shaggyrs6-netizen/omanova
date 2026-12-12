@@ -18,11 +18,15 @@ Canvas {
     property bool backdropReady: false
 
     function prepareBackdrop() {
-        if (available && useStarBackdrop && !backdropReady)
+        if (available && useStarBackdrop && !backdropReady) {
             loadImage(starBackdrop)
+            // A cached texture can be ready synchronously without a new imageLoaded signal.
+            backdropReady = isImageLoaded(starBackdrop)
+        }
         requestPaint()
     }
 
+    Component.onCompleted: Qt.callLater(prepareBackdrop)
     onAvailableChanged: prepareBackdrop()
     onUseStarBackdropChanged: prepareBackdrop()
     onImageLoaded: {
@@ -76,7 +80,24 @@ Canvas {
         ctx.moveTo(x, y - radius); ctx.lineTo(x, y + radius)
         ctx.stroke()
         if(root.instrument) {
+            for (let az=30;az<180;az+=30) {
+                if (az===90) continue
+                const a=az*Math.PI/180
+                ctx.beginPath()
+                ctx.moveTo(x-radius*Math.sin(a), y-radius*Math.cos(a))
+                ctx.lineTo(x+radius*Math.sin(a), y+radius*Math.cos(a))
+                ctx.stroke()
+            }
             ctx.strokeStyle=root.pathAccent
+            ctx.globalAlpha=.92
+            ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.stroke()
+            if (radius>90) {
+                ctx.fillStyle=gridInk; ctx.font="11px sans-serif"
+                ctx.fillText("30°",x+6,y-2*radius/3-4)
+                ctx.fillText("60°",x+6,y-radius/3-4)
+                ctx.fillStyle=ink
+            }
+            ctx.globalAlpha=.45
             ctx.beginPath()
             for(let az=0;az<360;az+=10){
                 const angle=az*Math.PI/180
@@ -114,7 +135,10 @@ Canvas {
             const markerX = x + distance * Math.sin(angle), markerY = y - distance * Math.cos(angle)
             ctx.globalAlpha = 1
             if (instrument) {
-                StationGlyph.draw(ctx, markerX, markerY, 27, pathAccent, useStarBackdrop ? "#091323" : App.Palette.background)
+                ctx.save()
+                ctx.translate(markerX,markerY); ctx.rotate(-.48)
+                StationGlyph.draw(ctx, 0, 0, 30, pathAccent, useStarBackdrop ? "#091323" : App.Palette.background)
+                ctx.restore()
             } else {
                 ctx.fillStyle = accent
                 ctx.beginPath()

@@ -35,6 +35,23 @@ ColumnLayout {
         Layout.fillWidth:true;wrapMode:Text.Wrap;textFormat:Text.PlainText
         color:App.Palette.ink;font.pixelSize:14
     }
+    property bool panorama: false
+    signal showHorizon()
+    signal plan()
+    signal navigate(string key)
+    TonightInstruments {
+        Layout.fillWidth: true
+        Layout.leftMargin: page.width < 500 ? 8 : 22
+        Layout.rightMargin: Layout.leftMargin
+        panorama: page.panorama
+        fallback: page.brief.status
+        onShowHorizon: page.showHorizon()
+        onPlan: page.plan()
+        onNavigate: key=>page.navigate(key)
+        sky: page.sky; strip: page.strip; weatherCurrent: page.weatherCurrent
+        stationContext: page.activeNight; clock: value => page.clock(value)
+        onOpenOrbit: target => page.openOrbit(target)
+    }
     App.InstrumentCard {
         Layout.leftMargin: 16
         Layout.rightMargin: 16
@@ -70,13 +87,6 @@ ColumnLayout {
         detailText: page.brief.summary || ""
         timingText: [page.briefTime, page.briefDirection, page.brief.safety].filter(Boolean).join("\n")
         dewText: page.brief.dew ? qsTr("Dew risk · %1").arg(page.brief.dew.toLowerCase()) : ""
-    }
-    TonightInstruments {
-        Layout.fillWidth: true
-        Layout.leftMargin: 16; Layout.rightMargin: 16; Layout.topMargin: 8
-        sky: page.sky; strip: page.strip; weatherCurrent: page.weatherCurrent
-        stationContext: page.activeNight; clock: value => page.clock(value)
-        onOpenOrbit: target => page.openOrbit(target)
     }
     App.PageHeader {
         Layout.margins:24;Layout.bottomMargin:0

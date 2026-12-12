@@ -1,0 +1,21 @@
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const {at, bearing, delta} = vm.runInNewContext(fs.readFileSync('observatory/Panorama.js','utf8')
+    .replace(/^\.pragma library\n/,'')+'\n({at,bearing,delta})')
+const points = [{az:358,el:8,time:new Date(0).toISOString()},{az:2,el:10,time:new Date(1000).toISOString()}]
+test('Panorama follows the short path through north',()=>{
+    assert.equal(delta(2,358),4)
+    assert.equal(delta(358,2),-4)
+    assert.equal(at(points,500).az,0)
+    assert.equal(at(points,500).el,9)
+    assert.equal(bearing(359),'N')
+    assert.equal(bearing(135),'SE')
+})
+test('Live view never pins a station to an expired or future pass',()=>{
+    assert.equal(at(points,-1),null)
+    assert.equal(at(points,1001),null)
+    assert.equal(at([],0),null)
+    assert.equal(at(points,1000).az,2)
+})

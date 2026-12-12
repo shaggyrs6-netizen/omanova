@@ -42,6 +42,11 @@ QtObject {
         job.stdinEnabled = true
         job.running = true
     }
+    readonly property string currentTime: {
+        if (!current) return ""
+        const local = new Date(skyModel.now + dataSet.nowOffset*60000)
+        return local.toISOString().slice(11,16) + " " + dataSet.nowZone
+    }
     function clock(value) {
         const instant = Date.parse(value)
         if (!current || !Number.isFinite(instant)) return "—"
