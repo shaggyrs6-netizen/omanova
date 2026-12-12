@@ -1,5 +1,6 @@
 import "./qml/Omanova" as App
 import "./qml/Omanova/StationGlyph.js" as StationGlyph
+import "./qml/Omanova/Colors.js" as Colors
 import QtQuick
 
 Canvas {
@@ -9,7 +10,10 @@ Canvas {
     property var marker: null
     property bool instrument: false
     readonly property url starBackdrop: Qt.resolvedUrl("observatory/assets/mission-control-stars.jpg")
-    readonly property bool useStarBackdrop: instrument && App.Palette.observingMode === "normal" && !App.Palette.themed
+    // The disc is dark even when the surrounding desktop theme is light.
+    readonly property bool useStarBackdrop: instrument && App.Palette.observingMode === "normal"
+    readonly property color gridInk: useStarBackdrop ? Colors.readable(String(ink), "#122e47", 7) : ink
+    readonly property color pathAccent: useStarBackdrop ? Colors.readable(String(accent), "#122e47", 5) : accent
     readonly property bool hasStarBackdrop: useStarBackdrop && backdropReady
     property bool backdropReady: false
 
@@ -44,8 +48,7 @@ Canvas {
         const x = width / 2, y = height / 2
         const radius = Math.max(0, Math.min(x, y) - 23)
         if (radius === 0) return
-        const normalInstrument = root.instrument && !App.Palette.themed
-        if (normalInstrument) {
+        if (useStarBackdrop) {
             const shade = ctx.createRadialGradient(x,y,0,x,y,radius)
             shade.addColorStop(0,"#122e47");shade.addColorStop(1,"#091323")
             ctx.fillStyle=shade
@@ -60,7 +63,7 @@ Canvas {
             ctx.restore()
         }
         ctx.lineWidth = 1
-        ctx.strokeStyle = ink
+        ctx.strokeStyle = gridInk
         ctx.fillStyle = ink
         ctx.globalAlpha = 0.33
         for (let i = 1; i <= 3; i++) {
@@ -73,7 +76,7 @@ Canvas {
         ctx.moveTo(x, y - radius); ctx.lineTo(x, y + radius)
         ctx.stroke()
         if(root.instrument) {
-            ctx.strokeStyle=root.accent
+            ctx.strokeStyle=root.pathAccent
             ctx.beginPath()
             for(let az=0;az<360;az+=10){
                 const angle=az*Math.PI/180
@@ -97,7 +100,7 @@ Canvas {
             const ar = radius * (1 - Math.max(0, a.el) / 90)
             const br = radius * (1 - Math.max(0, b.el) / 90)
             const visible = root.highlightVisibility && a.visible && b.visible
-            ctx.strokeStyle = visible ? accent : ink
+            ctx.strokeStyle = visible ? pathAccent : gridInk
             ctx.globalAlpha = visible ? 1 : 0.55
             ctx.lineWidth = visible ? 3 : 1
             ctx.beginPath()
@@ -111,7 +114,7 @@ Canvas {
             const markerX = x + distance * Math.sin(angle), markerY = y - distance * Math.cos(angle)
             ctx.globalAlpha = 1
             if (instrument) {
-                StationGlyph.draw(ctx, markerX, markerY, 27, accent, App.Palette.background)
+                StationGlyph.draw(ctx, markerX, markerY, 27, pathAccent, useStarBackdrop ? "#091323" : App.Palette.background)
             } else {
                 ctx.fillStyle = accent
                 ctx.beginPath()

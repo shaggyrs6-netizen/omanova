@@ -125,7 +125,8 @@ ColumnLayout {
             Label { id: orbitTitle; x: 14; y: 10; text: qsTr("Orbit") }
             Canvas {
                 anchors.fill: earth
-                visible: earth.textured && !App.Palette.themed
+                visible: earth.textured
+                onVisibleChanged: if (visible) requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onPaint: {
