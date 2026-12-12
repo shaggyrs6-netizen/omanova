@@ -8,7 +8,7 @@ OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.1.15** adds a Tonight outlook to the bar and compact panel, makes Sky Finder searchable while it computes viewing windows, and shares one Night & location selection across Tonight, Conditions, Sky Finder and My Night. [Release notes](docs/RELEASE-0.1.15.md) · [Changelog](CHANGELOG.md) · [Screenshots](docs/SCREENSHOTS-0.1.15.md)
+> **Version 0.1.16** keeps the star field and Earth glow with desktop themes, improves Sky Finder and My Night, and restores ISS countdown priority. [Changes and screenshots](docs/RELEASE-0.1.16.md) · [Changelog](CHANGELOG.md)
 
 > The Omarchy marketplace listing is managed separately from GitHub releases. See the [upgrade instructions](#upgrading-an-existing-installation) if you installed the marketplace version.
 

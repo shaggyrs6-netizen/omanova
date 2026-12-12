@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.16 — Planning and visibility
+
+- Keep Local sky stars and the textured Earth glow when using desktop colours in normal mode.
+- Improve target ranking, equipment guidance, forecast-aware timing, offline guide counts and Finder result reuse.
+- Restore ISS priority, show paused refresh in bar details, highlight clear dark hours and clarify Moon-up forecasts.
+- Correct overnight timing and PNG folder selection. Improve red mode, keyboard navigation and focus visibility.
+- Refresh four comet tracks and verify provider identities. [Full changes and examples](docs/RELEASE-0.1.16.md)
+
 ## 0.1.15 — A useful answer every night
 
 - Show a Tonight outlook in the bar and compact panel between station countdowns. Keep ISS countdown priority and show weather and data uncertainty.
