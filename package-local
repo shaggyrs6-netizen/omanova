@@ -34,6 +34,7 @@ with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
     required=['observatory/HorizonView.qml','observatory/horizon_view.py','observatory/Panorama.js',
               'observatory/assets/horizon-dusk.png','observatory/MissionBar.qml','observatory/NightProfile.qml',
               'qml/Omanova/MissionAction.qml','qml/Omanova/MissionPanel.qml','qml/Omanova/MissionHeading.qml',
+              'qml/Omanova/MissionIcon.qml','qml/Omanova/IconPaths.js','qml/Omanova/MATERIAL-SYMBOLS-LICENSE.txt',
               'qml/Omanova/SectionChoice.qml','observatory/orbit/StationView.qml',
               'docs/RELEASE-0.2.0.md','docs/SCREENSHOTS-0.2.0.md','docs/screenshots/0.2.0/omanova-0.2.0.webp',
               'Compass.qml','observatory/TonightInstruments.qml','observatory/assets/mission-control-stars.jpg',

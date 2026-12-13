@@ -19,10 +19,10 @@ RowLayout {
         Rectangle {
             anchors.centerIn:parent; width:54;height:54;radius:27
             color:App.Palette.hover
-            Text {
+            App.MissionIcon {
                 anchors.centerIn:parent
-                font.family:"Material Symbols Outlined";font.pixelSize:33
-                color:App.Palette.accent;text:head.symbol;textFormat:Text.PlainText
+                size:33
+                color:App.Palette.accent;name:head.symbol
             }
         }
     }

@@ -48,7 +48,7 @@ ColumnLayout {
                     id:metrics
                     anchors {left:parent.left;right:parent.right;verticalCenter:parent.verticalCenter;margins:11}
                     spacing:10
-                    Caption {text:modelData[0];font.family:"Material Symbols Outlined";font.pixelSize:26;color:App.Palette.accent}
+                    App.MissionIcon {name:modelData[0];size:26;color:App.Palette.accent}
                     ColumnLayout {
                         Layout.fillWidth:true;spacing:3
                         Caption {Layout.fillWidth:true;text:modelData[1]}
@@ -92,7 +92,7 @@ ColumnLayout {
                             color:profile.colour?({daylight:"#eda75a",twilight:"#916bb6",dark:"#456da8"})[cell.modelData.light]:App.Palette.accent
                             opacity:profile.colour?1:cell.modelData.light==="dark"?.32:cell.modelData.light==="twilight"?.65:1
                         }
-                        Caption {anchors.horizontalCenter:parent.horizontalCenter;y:36;text:cell.good?"check":cell.modelData.moonUp?"nightlight":"arrow_downward";font.family:"Material Symbols Outlined";font.pixelSize:16;color:cell.good?App.Palette.good:App.Palette.muted}
+                        App.MissionIcon {anchors.horizontalCenter:parent.horizontalCenter;y:36;name:cell.good?"check":cell.modelData.moonUp?"nightlight":"arrow_downward";size:16;color:cell.good?App.Palette.good:App.Palette.muted}
                         Caption {anchors.horizontalCenter:parent.horizontalCenter;y:57;text:profile.cloud(cell.modelData);font.pixelSize:11;color:App.Palette.ink}
                     }
                 }

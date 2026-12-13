@@ -236,7 +236,7 @@ Item {
       onTextChanged: { root.pageNumber = 0; root.detailsId = root.skylineId = root.framingId = "" }
       width:!root.finderMode ? 100 : Math.max(100,parent.width-(text.length && parent.width>450 ? 132 : 0));implicitHeight:44;maximumLength:80
       leftPadding:44; font.pixelSize:15
-      Text { x:12; anchors.verticalCenter:parent.verticalCenter;text:"search";font.family:"Material Symbols Outlined";font.pixelSize:22;color:App.Palette.accent }
+      App.MissionIcon { x:12; anchors.verticalCenter:parent.verticalCenter;name:"search";size:22;color:App.Palette.accent }
       placeholderText:"Search name, M / NGC / IC number, or constellation"
       Accessible.name:"Search Sky Finder targets"; Accessible.description:"Ctrl+F focuses search"
       color:App.Palette.ink;placeholderTextColor:App.Palette.muted;selectByMouse:true
@@ -317,10 +317,10 @@ Item {
       RowLayout {
        Layout.fillWidth:true
        Copy {text:card.modelData.name;font.pixelSize:20;font.bold:true}
-       Copy {
+       App.MissionIcon {
         visible:root.finderMode
-        Layout.fillWidth:false; font.family:"Material Symbols Outlined"; font.pixelSize:25; color:App.Palette.accent
-        text:card.modelData.kind==="landmark"?"star":/galaxy/i.test(card.modelData.type||"")?"orbit":/cluster/i.test(card.modelData.type||"")?"grain":"blur_on"
+        Layout.fillWidth:false;size:25; color:App.Palette.accent
+        name:card.modelData.kind==="landmark"?"star":/galaxy/i.test(card.modelData.type||"")?"orbit":/cluster/i.test(card.modelData.type||"")?"grain":"blur_on"
        }
       }
       Copy {visible:root.section==="sites";text:(card.modelData.area||"")+" · "+(root.useMiles?((card.modelData.distanceKm||0)/1.609344).toFixed(0)+" mi":(card.modelData.distanceKm||0).toFixed(0)+" km")+" straight-line";color:App.Palette.accent}

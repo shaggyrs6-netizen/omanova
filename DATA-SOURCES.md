@@ -5,6 +5,7 @@ data and dependencies retain their own terms. OMANOVA is an independent project.
 
 | Source | Use |
 | --- | --- |
+| [Google Material Symbols](https://github.com/google/material-design-icons) | Material Symbols Outlined 2.874, copyright 2025 Google LLC. Selected glyphs converted to SVG paths with the vertical axis flipped for Qt. [Apache License 2.0](qml/Omanova/MATERIAL-SYMBOLS-LICENSE.txt). |
 | [CelesTrak](https://celestrak.org/usage-policy.php) | Station, bright-satellite and Starlink orbit elements. The station and satellite fixtures are small dated excerpts for reproducible tests. |
 | [NASA Spot the Station](https://www.nasa.gov/spot-the-station/) | NASA/JSC trajectory samples for an independent ISS pass regression check. |
 | [NASA/JPL Solar System Dynamics](https://ssd.jpl.nasa.gov/faq.html) | DE440s ephemeris and the dated Horizons positions in the comet catalogue. |

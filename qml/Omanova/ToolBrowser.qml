@@ -30,7 +30,7 @@ GridLayout {
         Layout.minimumWidth:browser.mission && browser.columns===2 ? 238 : 0
         RowLayout {
             Layout.fillWidth: true
-            Text {visible:browser.mission;text:browser.symbol;font.family:"Material Symbols Outlined";font.pixelSize:21;color:App.Palette.accent}
+            App.MissionIcon {visible:browser.mission;name:browser.symbol;size:21;color:App.Palette.accent}
             Text { Layout.fillWidth:true; text:browser.heading; color:App.Palette.ink; font.bold:true; font.pixelSize:18; wrapMode:Text.Wrap }
             Text { text:String(browser.entries.length); color:App.Palette.muted }
         }

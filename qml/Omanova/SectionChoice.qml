@@ -26,9 +26,9 @@ Button {
     }
     contentItem:RowLayout {
         spacing:10
-        Text {
+        App.MissionIcon {
             visible:choice.width>188
-            text:choice.symbol;font.family:"Material Symbols Outlined";font.pixelSize:22
+            name:choice.symbol;size:22
             color:choice.current?App.Palette.accent:App.Palette.muted
         }
         ColumnLayout {

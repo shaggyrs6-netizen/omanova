@@ -418,7 +418,7 @@ ShellRoot {
                         visible: ui.extendedPages
                         text: "search"; Accessible.name: "Search Sky Finder"
                         implicitWidth: 40
-                        contentItem: Text { text: "search"; font.family: "Material Symbols Outlined"; font.pixelSize: 22; color: ui.ink; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+                        contentItem: App.MissionIcon { name: "search";size: 22; color: ui.ink }
                         background: Rectangle { radius: 6; color: parent.visualFocus || parent.hovered ? App.Palette.hover : "transparent" }
                         onClicked: { ui.navigate("sky-finder"); Qt.callLater(()=>finderLoader.item?.focusSearch()) }
                     }

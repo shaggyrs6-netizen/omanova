@@ -284,7 +284,7 @@ ColumnLayout {
             RowLayout {
                 anchors { fill:parent; margins:12 }
                 spacing:9
-                Label { text:glyph; font.family:"Material Symbols Outlined"; font.bold:false; font.pixelSize:31; color:App.Palette.accent }
+                App.MissionIcon { name:glyph;size:31; color:App.Palette.accent }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing:2

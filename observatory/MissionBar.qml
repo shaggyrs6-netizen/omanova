@@ -46,14 +46,11 @@ Rectangle {
         contentItem: Row {
             spacing: 10
             leftPadding: bar.compact ? 0 : 6
-            Text {
+            App.MissionIcon {
                 width: bar.compact ? parent.width : 22
                 height: parent.height
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: button.glyph
-                font.family: "Material Symbols Outlined"
-                font.pixelSize: 20
+                name: button.glyph
+                size: 20
                 color: button.chosen ? bar.host.accent : bar.host.muted
             }
             Text {

@@ -17,9 +17,9 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth:44;Layout.preferredHeight:44
             radius:22;color:"transparent";border.color:App.Palette.border
-            Text {
+            App.MissionIcon {
                 anchors.centerIn:parent
-                text:"navigation";font.family:"Material Symbols Outlined";font.pixelSize:27
+                name:"navigation";size:27
                 rotation:root.bearing;color:App.Palette.accent
             }
         }

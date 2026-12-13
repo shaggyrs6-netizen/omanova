@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — Unreleased
+
+- Bundle the icons used by Mission Control so navigation, search and sky conditions display correctly without a system icon font. Thanks to [@devcircus](https://github.com/devcircus) for reporting [issue #5](https://github.com/shaggyrs6-netizen/omanova/issues/5).
+
 ## 0.2.0 — Mission Control and Horizon View
 
 - Retry widget activation on slow Omarchy shells and explain how to finish setup. Thanks to @salmun-nister for [PR #4](https://github.com/shaggyrs6-netizen/omanova/pull/4).
