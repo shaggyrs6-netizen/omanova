@@ -8,7 +8,7 @@ OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.2.0** introduces the Mission Control redesign and an interactive Horizon View. Open Tonight → Local sky to explore a predicted pass, or press Ctrl+K for All tools. [Release notes](docs/RELEASE-0.2.0.md) · [Changelog](CHANGELOG.md)
+> **Version 0.2.1** bundles the Mission Control icons. No Material Symbols font installation is needed. Open Tonight → Local sky to explore a predicted pass, or press Ctrl+K for All tools. [Release notes](docs/RELEASE-0.2.1.md) · [0.2.0 redesign](docs/RELEASE-0.2.0.md) · [Changelog](CHANGELOG.md)
 
 Open **My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
 
@@ -207,7 +207,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.2.0 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.2.1 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```

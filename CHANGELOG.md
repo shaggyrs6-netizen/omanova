@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 — Unreleased
+## 0.2.1 — Portable Mission Control icons
 
 - Bundle the icons used by Mission Control so navigation, search and sky conditions display correctly without a system icon font. Thanks to [@devcircus](https://github.com/devcircus) for reporting [issue #5](https://github.com/shaggyrs6-netizen/omanova/issues/5).
 
