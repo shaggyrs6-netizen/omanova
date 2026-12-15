@@ -1,14 +1,14 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.2.0 · Mission Control and Horizon View](docs/screenshots/0.2.0/omanova-0.2.0.webp)
+![OMANOVA 0.3.0 · Living Desktop](docs/screenshots/0.3.0/omanova-0.3.0.webp)
 
-*Release artwork. [Sample screenshots](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **Version 0.2.1** bundles the Mission Control icons. No Material Symbols font installation is needed. Open Tonight → Local sky to explore a predicted pass, or press Ctrl+K for All tools. [Release notes](docs/RELEASE-0.2.1.md) · [0.2.0 redesign](docs/RELEASE-0.2.0.md) · [Changelog](CHANGELOG.md)
+> **0.3.0 · Living Desktop** brings three optional animated wallpapers to Omarchy. [Release notes](docs/RELEASE-0.3.0.md) · [Changelog](CHANGELOG.md)
 
 Open **My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
 
@@ -18,7 +18,11 @@ Optional spoken directions are off by default and require local `flite` and `pw-
 
 ## Mission Control live wallpaper
 
-**Local 0.3.0 preview** · [Three desktop styles, controls and test notes](mission-control/LIVING-DESKTOP.md). Run `mission-control/bin/desktop-preview` for a sample window. The public installation instructions below still refer to 0.2.1.
+**Mission Control** shows the globe, ISS and Tiangong tracks and your evening timeline. **Living Sky** shows where to look over an illustrated landscape. **Orbital** opens on a quiet sunrise.
+
+Run `mission-control/bin/desktop-preview` for an offline sample in its own window. Press 1, 2 or 3 to switch designs and Escape to close. [Controls, artwork and data limits](mission-control/LIVING-DESKTOP.md)
+
+**Upgrading from 0.2.1?** Restore your normal desktop for this session, upgrade the app and then choose **Update Mission Control** in Settings. The separate renderer needs its own update.
 
 Open **Settings → Mission Control wallpaper**. **Set up Mission
 Control** builds the optional component for your user. Then choose **Turn
@@ -40,7 +44,7 @@ On Omarchy, the optional setup needs the Qt build tools. If they are missing,
 you can install them yourself before using the setup button:
 
 ```sh
-sudo pacman -S --needed gcc make qt6-base qt6-declarative qt6-wayland layer-shell-qt
+sudo pacman -S --needed gcc make qt6-base qt6-declarative qt6-wayland layer-shell-qt qt6-shadertools
 ```
 
 Alternatively, run `./install-mission-control` from the release checkout,
@@ -209,7 +213,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.2.1 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.3.0 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```

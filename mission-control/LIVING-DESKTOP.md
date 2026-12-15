@@ -1,4 +1,4 @@
-# Living Desktop · 0.3.0 local preview
+# Living Desktop · 0.3.0
 
 Run `mission-control/bin/desktop-preview` in the checkout. This opens a window
 with an offline Nashville example. It does not use your profile, change your
@@ -15,7 +15,7 @@ wallpaper or create a login entry. Move the pointer to the top centre for contro
 | C | Toggle constellation lines. |
 | Space / H / Escape | Pause motion, show help or close the preview. |
 
-## Cinematic variant · isolated trial
+## Cinematic views
 
 Press **F** for a full-screen comparison and F again to return to the window.
 The sample clock is pinned to the Nashville observation. The foreground paths,
@@ -42,8 +42,7 @@ the path. Live data comes from the read-only local bridge, never from the artwor
 The three new background plates are original generated illustrations derived
 from the approved OMANOVA concepts. Night lights use the 3600 × 1800
 [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)
-map. For a future install the separate renderer needs Update Mission Control.
-Do not use that action to try this isolated sample.
+map. The sample runs independently of the installed wallpaper.
 
 ## Desktop preferences
 

@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.3.0 — Living Desktop (local preview)
+## 0.3.0 — Living Desktop
 
 - Choose Mission Control, Living Sky or Orbital. Set direction, satellite overlays, accent, information density, atmospheric haze and displays in Observatory Settings.
 - Suspend animation and data polling on display power-off, reported lock or a full-screen window covering the output. Preserve the separate, opt-in wallpaper and login controls.
-- [Preview and verification](mission-control/LIVING-DESKTOP.md)
+- Smooth ISS and Tiangong motion between updates, link markers to rotating tracks and keep the Living Sky background still while markers move.
+- [Release notes](docs/RELEASE-0.3.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md)
 
 ## 0.2.1 — Portable Mission Control icons
 
