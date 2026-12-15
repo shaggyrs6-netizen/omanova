@@ -4,12 +4,22 @@
 #include <QElapsedTimer>
 #include <QImage>
 #include <QProcess>
+#include <QLocalSocket>
 #include <QJsonObject>
 #include <QVariantMap>
 #include <QDateTime>
 #include <limits>
 class Mission : public QQuickPaintedItem {
  Q_OBJECT
+ Q_PROPERTY(QVariantMap options READ options NOTIFY optionsChanged)
+ Q_PROPERTY(QVariantMap briefing READ briefing NOTIFY briefingChanged)
+ Q_PROPERTY(bool suspended READ wallpaperSuspended NOTIFY briefingChanged)
+ Q_PROPERTY(int style MEMBER style NOTIFY styleChanged)
+ Q_PROPERTY(QColor accent MEMBER accent NOTIFY optionsChanged)
+ Q_PROPERTY(int facing MEMBER facing NOTIFY styleChanged)
+ Q_PROPERTY(int overlay MEMBER overlay NOTIFY styleChanged)
+ Q_PROPERTY(bool lines MEMBER lines NOTIFY styleChanged)
+ Q_PROPERTY(bool atmosphere MEMBER atmosphere NOTIFY styleChanged)
  Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY changed)
  Q_PROPERTY(bool reduced READ reduced WRITE setReduced NOTIFY changed)
  Q_PROPERTY(bool trails READ trails WRITE setTrails NOTIFY changed)
@@ -22,6 +32,12 @@ class Mission : public QQuickPaintedItem {
  Q_PROPERTY(QString feedStatus READ feedStatus NOTIFY changed)
  Q_PROPERTY(QVariantMap liveData READ liveData NOTIFY changed)
 public:
+ QVariantMap options() const {return prefs;}
+ QVariantMap briefing() const;
+ void loadSample();
+ int style=-1, facing=180, overlay=1;
+ QColor accent=QColor("#64ecff");
+ bool lines=true, atmosphere=true;
  Mission(QQuickItem *parent=nullptr);
  ~Mission() override;
  bool live()const{return m_live;}
@@ -31,6 +47,9 @@ public:
  void startLive(QString runtime,QString bridge,QString state);
  void applyFrame(QJsonObject data);
  void configureWallpaperPower(const QString &config, const QString &supplies = "/sys/class/power_supply");
+ void watchWallpaperDisplay(const QString &socketPath, const QString &outputName);
+ bool wallpaperSuspended() const { return m_wallpaperSuspended; }
+ bool livePolling() const { return refresh.isActive(); }
  int wallpaperFrameRate() const { return m_wallpaperRate; }
  bool animationRunning() const { return timer.isActive(); }
  bool paused()const{return m_paused;} bool reduced()const{return m_reduced;} bool trails()const{return m_trails;}
@@ -40,14 +59,32 @@ public:
  void paint(QPainter*)override;
  Q_INVOKABLE void reset();
 signals:void changed();
+ void optionsChanged();
+ void briefingChanged();
+ void styleChanged();
 protected:void mousePressEvent(QMouseEvent*)override;
 private:
  bool m_paused=false,m_reduced=false,m_trails=true;int m_selection=0,m_view=0;double m_elapsed=0,m_centreLongitude=-76.;
  bool m_live=false;QJsonObject frame;QProcess helper;QTimer refresh,timeout;QByteArray pending;QString runtimePath,bridgePath,statePath;
  void poll();
+ QVariantMap prefs;
+ QImage night, daylight;
+ qint64 sunMinute=-1;
+ void shadeEarth();
+ void desktopEarth(QPainter*);
+ void horizon(QPainter*);
+ bool sample=false;
+ QTimer freshness;
  void refreshWallpaperPower();
  void syncAnimationTimer();
+ void queryWallpaperDisplay();
+ void readWallpaperDisplay();
+ void setWallpaperSuspended(bool off);
  QTimer powerTimer;
+ QLocalSocket displaySocket;
+ QString displaySocketPath, displayOutput;
+ QByteArray displayReply;
+ bool m_wallpaperSuspended = false, discardDisplayFrame = false;
  QString powerConfig, powerSupplies;
  int m_wallpaperRate = -1;
  QJsonObject liveStation(int i)const;

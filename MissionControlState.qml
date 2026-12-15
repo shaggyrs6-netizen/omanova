@@ -7,7 +7,7 @@ QtObject {
     readonly property string helper: Quickshell.env("OMANOVA_WALLPAPER_HELPER")
     readonly property string setup: Quickshell.env("OMANOVA_WALLPAPER_SETUP")
     property bool configured: Quickshell.env("OMANOVA_WALLPAPER_READY") === "1"
-    readonly property bool needsUpgrade: configured && state.available === true && state.frameRate === undefined
+    readonly property bool needsUpgrade: configured && state.available === true && state.style === undefined
     readonly property bool canSetup: setup.length > 0 && (!configured || (needsUpgrade && state.running === false))
     readonly property bool busy: runner.running || settling
     property bool settling: false
@@ -19,7 +19,7 @@ QtObject {
     property var powerArguments: []
 
     function setPower(key, rate) {
-        if (busy || !configured || !["frameRate", "batteryRate"].includes(key)) return
+        if (busy || !configured || !["frameRate", "batteryRate", "style", "density", "palette", "direction", "overlay", "lines", "events", "atmosphere", "display", "custom"].includes(key)) return
         powerArguments = [key, String(rate)]
         request("power")
     }

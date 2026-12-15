@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Public sample in an ordinary window. No wallpaper, personal data or login hooks.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+umask 077
+bin=build/omanova-mission-control-preview
+if [[ ! -x $bin ]] || [[ -n $(find src assets mission-control.pro -type f -newer "$bin" -print -quit) ]]; then bin/build; fi
+lab="$PWD/evidence/sample-window"
+mkdir -p "$lab"/{config,data,cache,state}
+export XDG_CONFIG_HOME="$lab/config" XDG_DATA_HOME="$lab/data" XDG_CACHE_HOME="$lab/cache" XDG_STATE_HOME="$lab/state"
+exec "$bin" --desktop

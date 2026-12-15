@@ -1,6 +1,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
+#include <QScreen>
+#include <QLocalServer>
 #include <QQuickStyle>
 #include <QTimer>
 #include <QDir>
@@ -23,9 +25,35 @@ int main(int argc,char**argv){
  QGuiApplication app(argc,argv);app.setApplicationName("Mission Control Preview");app.setDesktopFileName("omanova-mission-control-preview");QQuickStyle::setStyle("Basic");
  const bool wallpaper=app.arguments().contains("--wallpaper");
  if(wallpaper && QGuiApplication::platformName()!="wayland"){qCritical("Wallpaper trial requires Wayland; no desktop changes made");return 12;}
- qmlRegisterType<Mission>("MissionControl",1,0,"MissionScene");QQmlApplicationEngine engine;engine.setInitialProperties({{"wallpaperMode",wallpaper}});engine.load(QUrl("qrc:/Main.qml"));if(engine.rootObjects().isEmpty())return 1;
+ qmlRegisterType<Mission>("MissionControl",1,0,"MissionScene");
+ const bool desktop = wallpaper || app.arguments().contains("--desktop");
+ const QUrl source(desktop ? "qrc:/Desktop.qml" : "qrc:/Main.qml");
+ QQmlApplicationEngine engine;
+ engine.setInitialProperties({{"wallpaperMode",wallpaper}});
+ engine.load(source);
+ if(engine.rootObjects().isEmpty())return 1;
  auto window=qobject_cast<QQuickWindow*>(engine.rootObjects().first());if(!window)return 2;
  auto args=app.arguments();auto mission=window->findChild<Mission*>("missionScene");
+ if (!mission) return 2;
+ const auto configPath=QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/omanova/wallpaper-power.json";
+ if(desktop && !args.contains("--live")) mission->loadSample();
+ if(desktop && !wallpaper) mission->configureWallpaperPower(configPath);
+ if(desktop && !wallpaper && args.contains("--capture")){
+    auto dir=args.value(args.indexOf("--capture")+1);
+    if(dir.isEmpty() || !QDir().mkpath(dir))return 40;
+    int size=args.indexOf("--size");
+    window->resize(size>0?args.value(size+1).toInt():3440,size>0?args.value(size+2).toInt():1440);
+    window->setProperty("previewStyle",0);
+    int index=0;
+    QTimer captures;
+    QObject::connect(&captures,&QTimer::timeout,&app,[&]{
+      if(!window->grabWindow().save(dir+QString("/style-%1.png").arg(index)))app.exit(41);
+      if(++index==3){app.quit();return;}
+      window->setProperty("previewStyle",index);
+    });
+    captures.start(1000);
+    return app.exec();
+ }
  if(args.contains("--live")){
   QString data=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/omasky";
   mission->startLive(data+"/runtime",QCoreApplication::applicationDirPath()+"/../live_bridge.py",data);
@@ -34,17 +62,59 @@ int main(int argc,char**argv){
  StartupOptions startup;
  QQmlApplicationEngine controller;
  if(wallpaper){
-  mission->configureWallpaperPower(
-   QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/omanova/wallpaper-power.json");
+  mission->configureWallpaperPower(configPath);
+  QList<QScreen*> targets;
+  QString target=mission->options().value("display","primary").toString();
+  for(auto screen:app.screens())
+    if(target=="all" || (target=="primary" ? screen==app.primaryScreen() : target==screen->name()))targets<<screen;
+  if(targets.isEmpty()){qCritical("Requested display not present");return 42;}
+  QList<QQuickWindow*> windows{window};
+  for(int i=1;i<targets.size();++i){
+    engine.load(source);
+    if(engine.rootObjects().size()!=i+1)return 43;
+    auto next=qobject_cast<QQuickWindow*>(engine.rootObjects().last());
+    if(!next)return 43;
+    auto other=next->findChild<Mission*>("missionScene");
+    if(!other)return 43;
+    other->configureWallpaperPower(configPath);
+    if(args.contains("--live")){
+     const auto state=QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)+"/omasky";
+     other->startLive(state+"/runtime",QCoreApplication::applicationDirPath()+"/../live_bridge.py",state);
+    }else other->loadSample();
+    QObject::connect(mission,&Mission::changed,other,[mission,other]{
+      if(other->paused()!=mission->paused())other->setPaused(mission->paused());
+      if(other->reduced()!=mission->reduced())other->setReduced(mission->reduced());
+      if(other->selection()!=mission->selection())other->setSelection(mission->selection());
+    });
+    windows<<next;
+  }
+  LayerShellQt::Window *layer=nullptr;
+  for(int i=0;i<targets.size();++i) {
+  auto window=windows[i];
+  auto mission=window->findChild<Mission*>("missionScene");
+  window->setScreen(targets[i]);
+  QObject::connect(&app,&QGuiApplication::screenRemoved,window,[target=targets[i]](QScreen *screen){if(screen==target)QCoreApplication::quit();});
+  const auto runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+  const auto compositor = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
+  if (!runtimeDir.isEmpty() && !compositor.isEmpty()) {
+   const auto socketPath = runtimeDir + "/hypr/" + compositor + "/.socket.sock";
+   const auto watchScreen = [mission, socketPath](QScreen *screen) {
+    mission->watchWallpaperDisplay(socketPath, screen ? screen->name() : QString{});
+   };
+   QObject::connect(window, &QWindow::screenChanged, mission, watchScreen);
+   watchScreen(window->screen());
+  }
   window->setFlags(Qt::FramelessWindowHint|Qt::WindowTransparentForInput|Qt::WindowDoesNotAcceptFocus);
-  auto layer=LayerShellQt::Window::get(window);if(!layer){qCritical("Layer shell unavailable; original desktop retained");return 13;}
+  layer=LayerShellQt::Window::get(window);if(!layer){qCritical("Layer shell unavailable; original desktop retained");return 13;}
   layer->setScope("omanova-mission-control-trial");layer->setLayer(LayerShellQt::Window::LayerBottom);
   layer->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop)|LayerShellQt::Window::AnchorBottom|LayerShellQt::Window::AnchorLeft|LayerShellQt::Window::AnchorRight);
-  layer->setExclusiveZone(-1);layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);layer->setActivateOnShow(false);layer->setScreen(QGuiApplication::primaryScreen());layer->setCloseOnDismissed(true);layer->setDesiredSize(QSize(0,0));
+  layer->setExclusiveZone(-1);layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);layer->setActivateOnShow(false);layer->setScreen(targets[i]);layer->setCloseOnDismissed(true);layer->setDesiredSize(QSize(0,0));
+  window->show();
+  }
+  layer=LayerShellQt::Window::get(window);
   controller.rootContext()->setContextProperty("wallpaperScene",mission);controller.rootContext()->setContextProperty("startupOptions",&startup);controller.load(QUrl("qrc:/WallpaperControl.qml"));
   if(controller.rootObjects().isEmpty())return 14;
   QObject::connect(&controller,&QQmlEngine::quit,&app,&QCoreApplication::quit);
-  window->show();
   if(args.contains("--startup-self-test")){
    const auto config=qEnvironmentVariable("XDG_CONFIG_HOME");
    if(!config.startsWith("/tmp/omanova-startup-")){qCritical("Startup GUI test requires isolated temporary config");return 17;}
@@ -141,6 +211,74 @@ int main(int argc,char**argv){
      app.exit(restored ? 0 : 30);
     });
    });
+  });
+  return app.exec();
+ }
+ if (args.contains("--qa-display-power")) {
+  QTemporaryDir fixture;
+  if (!fixture.isValid()) return 31;
+  QLocalServer compositor;
+  const auto socket = fixture.filePath("compositor.sock");
+  if (!compositor.listen(socket)) return 31;
+  const auto config = fixture.filePath("wallpaper-power.json");
+  const auto bridge = fixture.filePath("bridge.py");
+  if (!QDir().mkpath(fixture.filePath(".venv/bin")) ||
+      !QFile::link("/usr/bin/python", fixture.filePath(".venv/bin/python"))) return 31;
+  {
+   QFile helper(bridge);
+   if (!helper.open(QIODevice::WriteOnly) ||
+       helper.write("import time\ntime.sleep(20)\n") < 0) return 31;
+  }
+  QByteArray reply = R"([{"name":"other-monitor","dpmsStatus":false},{"name":"wallpaper-monitor","dpmsStatus":true}])";
+  QObject::connect(&compositor, &QLocalServer::newConnection, &app, [&] {
+   auto peer = compositor.nextPendingConnection();
+   QObject::connect(peer, &QLocalSocket::readyRead, peer, [&, peer] {
+    if (peer->bytesAvailable() < 10) return;
+    if (peer->readAll() == "j/monitors") peer->write(reply);
+    peer->disconnectFromServer();
+   });
+   QObject::connect(peer, &QLocalSocket::disconnected, peer, &QObject::deleteLater);
+  });
+  window->show();
+  mission->configureWallpaperPower(config, fixture.path());
+  mission->watchWallpaperDisplay(socket, "wallpaper-monitor");
+  mission->startLive(fixture.path(), bridge, fixture.path());
+  QTimer::singleShot(500, &app, [&] {
+   if (mission->wallpaperSuspended() || !mission->animationRunning() || !mission->livePolling()) {
+    app.exit(32); return;
+   }
+   reply = R"([{"name":"other-monitor","dpmsStatus":true},{"name":"wallpaper-monitor","dpmsStatus":false}])";
+  });
+  QTimer::singleShot(2600, &app, [&] {
+   if (!mission->wallpaperSuspended() || mission->animationRunning() || mission->livePolling()) {
+    app.exit(33); return;
+   }
+   reply = "invalid monitor response";
+  });
+  QTimer::singleShot(4800, &app, [&] {
+   if (!mission->wallpaperSuspended() || mission->animationRunning()) { app.exit(34); return; }
+   mission->setPaused(true);
+   reply = R"([{"name":"wallpaper-monitor","dpmsStatus":1}])";
+  });
+  QTimer::singleShot(6900, &app, [&] {
+   if (mission->wallpaperSuspended() || !mission->livePolling() || mission->animationRunning() ||
+       mission->feedFresh() || !mission->paused()) { app.exit(35); return; }
+   mission->setPaused(false);
+   if (!mission->animationRunning()) { app.exit(36); return; }
+   reply = R"([{"name":"wallpaper-monitor","dpmsStatus":true,"solitaryBlockedBy":["LOCK"]}])";
+  });
+  QTimer::singleShot(8800, &app, [&] {
+   if (!mission->wallpaperSuspended() || mission->animationRunning() || mission->livePolling()) {
+    app.exit(37); return;
+   }
+   reply = R"([{"name":"wallpaper-monitor","dpmsStatus":true,"solitaryBlockedBy":[]}])";
+  });
+  QTimer::singleShot(10900, &app, [&] {
+   if (mission->wallpaperSuspended() || !mission->animationRunning() || !mission->livePolling()) {
+    app.exit(38); return;
+   }
+   qInfo("Display power QA: correct output, screen-off suspension, invalid replies, lock and wake passed");
+   app.exit(0);
   });
   return app.exec();
  }

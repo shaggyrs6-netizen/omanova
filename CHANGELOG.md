@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — Living Desktop (local preview)
+
+- Choose Mission Control, Living Sky or Orbital. Set direction, satellite overlays, accent, information density, atmospheric haze and displays in Observatory Settings.
+- Suspend animation and data polling on display power-off, reported lock or a full-screen window covering the output. Preserve the separate, opt-in wallpaper and login controls.
+- [Preview and verification](mission-control/LIVING-DESKTOP.md)
+
 ## 0.2.1 — Portable Mission Control icons
 
 - Bundle the icons used by Mission Control so navigation, search and sky conditions display correctly without a system icon font. Thanks to [@devcircus](https://github.com/devcircus) for reporting [issue #5](https://github.com/shaggyrs6-netizen/omanova/issues/5).

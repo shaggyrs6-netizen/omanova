@@ -18,17 +18,19 @@ Optional spoken directions are off by default and require local `flite` and `pw-
 
 ## Mission Control live wallpaper
 
+**Local 0.3.0 preview** · [Three desktop styles, controls and test notes](mission-control/LIVING-DESKTOP.md). Run `mission-control/bin/desktop-preview` for a sample window. The public installation instructions below still refer to 0.2.1.
+
 Open **Settings → Mission Control wallpaper**. **Set up Mission
 Control** builds the optional component for your user. Then choose **Turn
 wallpaper on**. **Start at login** is a separate opt-in and the wallpaper
-starts on the primary monitor. Choose **Turn wallpaper off** to restore your
+starts on the primary monitor by default. Select a named display or all connected displays before starting. Choose **Turn wallpaper off** to restore your
 normal wallpaper and switch off Mission Control startup, or use **Restore
 desktop** in the Mission Control window for this session only.
 
 Choose Smooth (30 FPS), Balanced (15 FPS), Battery saver (5 FPS), or Still.
 The default battery limit caps animation at 5 FPS when a system battery is
 discharging. Still pauses animation and keeps live data refreshing. Existing
-0.1.7 wallpaper installations can use **Update Mission Control** in Settings
+older wallpaper installations can use **Update Mission Control** in Settings
 while the wallpaper is stopped. The login preference is preserved.
 
 If you use the Omarchy Pulse live wallpaper and Mission Control opens with an

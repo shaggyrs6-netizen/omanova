@@ -1,6 +1,8 @@
 # Mission Control wallpaper
 
-For the shipped wallpaper, open **Settings → Appearance → Mission Control
+See [Living Desktop](LIVING-DESKTOP.md) for the new 0.3.0 preview. The following is historical background.
+
+For the shipped wallpaper, open **Settings → Mission Control
 wallpaper** in OMANOVA. [Setup and release notes](../docs/RELEASE-0.1.7.md)
 cover the optional Qt build and controls. Both wallpaper and login startup
 default to Off. The notes below document the development previews and
@@ -58,6 +60,11 @@ next power check. Linux power status is read locally. If no discharging system
 battery is reported, the usual setting applies.
 
 Still keeps the wallpaper visible and redraws when live sky data refreshes.
+On Hyprland, Mission Control checks the wallpaper output’s power state on
+the existing two-second power tick. When that output switches off, or
+Hyprland reports a session lock, it suspends animation and local sky
+calculations. On wake it reapplies the selected frame-rate and battery
+policy. A manual pause stays in effect.
 These choices apply to the wallpaper only. They do not alter the observing
 worker, desktop alerts or wallpaper login preference.
 

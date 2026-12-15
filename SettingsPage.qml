@@ -266,8 +266,73 @@ ColumnLayout {
                         visible: page.wallpaper?.needsUpgrade === true
                         text: wallpaperSection.state?.running
                             ? qsTr("Use Restore desktop in Mission Control before updating it.")
-                            : qsTr("Update Mission Control to get the new frame-rate controls.")
+                            : qsTr("Update Mission Control to get all three desktop styles.")
                         color: App.Palette.muted
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: wallpaperSection.state?.style !== undefined
+                        spacing: 10
+                        Copy {text:qsTr("Desktop style and details"); font.bold:true}
+                        Repeater {
+                            model: [
+                                ["style","Desktop style",["Mission Control","Living Sky","Orbital"]],
+                                ["density","Information",["Minimal","Standard","Detailed"]],
+                                ["direction","Look towards",["North","North east","East","South east","South","South west","West","North west"]],
+                                ["overlay","Satellites",["Off","Both stations","ISS only","Tiangong only","Style default"]],
+                                ["palette","Accent",["OMANOVA","Desktop theme","Custom"]],
+                                ["display","Display",["Primary","All displays"]],
+                                ["lines","Constellations",["Off","On"]],
+                                ["events","Events",["Off","On"]],
+                                ["atmosphere","Illustrative haze",["Off","On"]]
+                            ]
+                            delegate: GridLayout {
+                                id: option
+                                required property var modelData
+                                readonly property string keyName: modelData[0]
+                                readonly property bool displayOption: keyName==="display"
+                                readonly property var screens: wallpaperSection.state?.outputs||[]
+                                readonly property var identifiers: ["primary","all"].concat(screens)
+                                readonly property var value: wallpaperSection.state?.[keyName]
+                                Layout.fillWidth:true
+                                columns:width>420?2:1
+                                visible: (keyName!=="direction" && keyName!=="atmosphere") || wallpaperSection.state?.style===1
+                                Copy {text:option.modelData[1];Layout.fillWidth:true}
+                                ComboBox {
+                                    Layout.preferredWidth:224
+                                    enabled:!wallpaperSection.waiting && !(option.displayOption && wallpaperSection.state?.running)
+                                    Accessible.name:option.modelData[1]
+                                    palette.base:App.Palette.surface
+                                    palette.button:App.Palette.button
+                                    palette.text:App.Palette.ink
+                                    palette.buttonText:App.Palette.ink
+                                    palette.window:App.Palette.surface
+                                    palette.windowText:App.Palette.ink
+                                    palette.highlight:App.Palette.button
+                                    model:option.displayOption?option.modelData[2].concat(option.screens):option.modelData[2]
+                                    currentIndex:option.displayOption?option.identifiers.indexOf(option.value):(option.value??0)
+                                    displayText:currentIndex<0?qsTr("Display unavailable"):currentText
+                                    onActivated:index=>page.wallpaper.setPower(option.keyName,option.displayOption?option.identifiers[index]:index)
+                                }
+                            }
+                        }
+                        RowLayout {
+                            visible:wallpaperSection.state?.palette===2
+                            Layout.fillWidth:true
+                            TextField {
+                                id:customAccent
+                                Layout.fillWidth:true;maximumLength:7; Accessible.name:qsTr("Custom accent hex colour")
+                                text:wallpaperSection.state?.custom||"#ffa672"
+                                color:App.Palette.ink
+                                background:Rectangle {color:App.Palette.field;border.color:App.Palette.accent;radius:6}
+                            }
+                            App.ActionButton {
+                                text:qsTr("Apply colour")
+                                enabled:!wallpaperSection.waiting && /^#[0-9a-fA-F]{6}$/.test(customAccent.text)
+                                onClicked:page.wallpaper.setPower("custom",customAccent.text)
+                            }
+                        }
+                        Copy {text:qsTr("Style default hides tracks in Orbital. Minimal hides event details. To move displays, restore the desktop for this session first.")}
                     }
                     Copy {
                         visible: wallpaperSection.state?.frameRate !== undefined

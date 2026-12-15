@@ -38,7 +38,7 @@ def cards(state, settings, place, now, read, utc, forecast_key, weather_hours):
         passes[str(number)]={'value':'Predictions unavailable','detail':'Snapshot missing, stale or no upcoming pass'}
         if row:
             rise=row['rise'];clock=utc(row['start']).astimezone(ZoneInfo(place['timezone'])).strftime('%a %H:%M')
-            passes[str(number)]={'value':row['name']+' · '+clock,'detail':f"Look {rise['direction']} · {row['culmination']['el']:.0f}° peak · visibility unconfirmed"}
+            passes[str(number)]={'start':row['start'],'end':row['end'],'value':row['name']+' · '+clock,'detail':f"Look {rise['direction']} · {row['culmination']['el']:.0f}° peak · visibility unconfirmed"}
     weather=read(state/'weather.json',{});cloud={'value':'Weather unavailable','detail':'Forecast missing, stale or downloads off'}
     if settings.get('weather') and weather.get('key')==forecast_key(place) and fresh(weather.get('fetched'),now,21600):
         try:
@@ -55,7 +55,7 @@ def cards(state, settings, place, now, read, utc, forecast_key, weather_hours):
             except (ValueError,TypeError,KeyError):pass
         if upcoming:
             r=min(upcoming,key=lambda r:r['net']);clock=utc(r['net']).astimezone(ZoneInfo(place['timezone'])).strftime('%a %H:%M')
-            launch={'value':r['name'],'detail':clock+' · '+r.get('status','Schedule unconfirmed')+' · visibility unconfirmed'}
+            launch={'start':r['net'],'value':r['name'],'detail':clock+' · '+r.get('status','Schedule unconfirmed')+' · visibility unconfirmed'}
     return {'passes':passes,'weather':cloud,'launch':launch,'snapshotFresh':valid}
 
 
@@ -95,9 +95,32 @@ def build(runtime,state,now=None):
                      groundTrack=[[float(a),float(b)] for a,b in zip(track.longitude.degrees,track.latitude.degrees)])
         t=ts.from_datetime(now);moon={'fraction':float(almanac.fraction_illuminated(eph,'moon',t)),
                                      'angle':float(almanac.moon_phase(eph,t).degrees)}
+        from skyfield.framelib import itrs
+        solar=(eph['earth'].at(t).observe(eph['sun']).apparent().frame_xyz(itrs).au)
+        sunlight=(solar / (solar**2).sum()**.5).tolist()
+        _,az,_=(eph['earth']+wgs84.latlon(p['lat'],p['lon'])).at(t).observe(eph['sun']).apparent().altaz()
+        chart['sunAzimuth']=float(az.degrees)
     selected_cards=cards(state,settings,p,now,read,utc,forecast_key,weather_hours)
-    return {'mode':'live','generated':iso(now),'localClock':now.astimezone(ZoneInfo(p['timezone'])).strftime('%H:%M:%S'),
-            'utcClock':now.strftime('%H:%M:%S'),'zone':p['timezone'],'chart':chart,'satellites':layer,
+    if settings.get("aurora"):
+        # Use the existing NOAA cache. Never download from the wallpaper.
+        from observatory.aurora.aurora import kp_blocks
+        cache=read(state/"planning/aurora/kp.json",{})
+        if isinstance(cache,dict) and fresh(cache.get("fetched"),now,43200):
+            try:
+                for start,value in kp_blocks(cache.get("data")):
+                    if start<=now<start+timedelta(hours=3) and 0<=value<=9:
+                        selected_cards["aurora"]=f"Kp {value:.1f} · forecast"
+            except (KeyError,ValueError,TypeError,OverflowError):
+                pass
+        from observatory.aurora.solar_wind import MAX_AGE
+        plasma=read(runtime/".preview/aurora/cache/solar-wind-plasma.json",{})
+        row=plasma.get("data") if isinstance(plasma,dict) else None
+        if isinstance(row,dict) and fresh(row.get("observed"),now,MAX_AGE.total_seconds()):
+            value=row.get("speed")
+            if type(value) in (float,int) and 0<=value<=5000:
+                selected_cards["wind"]=f"{value:.0f} km/s"
+    return {'mode':'live','generated':iso(now),'localDate':now.astimezone(ZoneInfo(p['timezone'])).strftime('%a   %d %b   %Y'),'localClock':now.astimezone(ZoneInfo(p['timezone'])).strftime('%H:%M:%S'),
+            'utcClock':now.strftime('%H:%M:%S'),'zone':p['timezone'],'sunlight':sunlight,'chart':chart,'satellites':layer,
             'observer':{'lat':p['lat'],'lon':p['lon']},'moon':moon,'cards':selected_cards,
             'miles':settings.get('distance_unit')=='mi',
             'basis':'Read-only local data · calculated SGP4, not telemetry · sky looks up: east left · globe ground tracks ±45 min · visibility uncertain'}

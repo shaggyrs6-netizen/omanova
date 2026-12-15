@@ -19,14 +19,14 @@ ApplicationWindow {
   id:scroll;anchors.fill:parent;anchors.margins:22;contentWidth:availableWidth;contentHeight:settingsColumn.implicitHeight
  ColumnLayout {
   id:settingsColumn;width:scroll.availableWidth;spacing:12
-  Copy {text:qsTr("MISSION CONTROL / WALLPAPER TRIAL");font.pixelSize:13;color:"#6ce2eb";font.letterSpacing:1;Layout.fillWidth:true}
+  Copy {text:qsTr("OMANOVA / LIVING DESKTOP");font.pixelSize:13;color:"#6ce2eb";font.letterSpacing:1;Layout.fillWidth:true}
   Copy {text:qsTr("Your original desktop is underneath.");font.pixelSize:21;font.bold:true;Layout.fillWidth:true}
   Action {objectName:"restoreDesktopButton";primary:true;text:qsTr("Restore desktop — this session");onClicked:Qt.quit()}
   Action {objectName:"normalDesktopButton";text:qsTr("Use normal desktop from now on");enabled:!startupOptions.busy;onClicked:startupOptions.disableAndRestore()}
-  Copy {text:qsTr("Click-through wallpaper, with your normal desktop underneath. Restore desktop ends this session; Use normal desktop also disables login startup.");color:"#a9c0d0";Layout.fillWidth:true}
+  Copy {text:qsTr("Choose your style in Observatory Settings. Restore desktop ends this session. Use normal desktop also turns off login startup.");color:"#a9c0d0";Layout.fillWidth:true}
   RowLayout {Layout.fillWidth:true;spacing:10
-   Action {text:"ISS";onClicked:wallpaperScene.selection=0}
-   Action {text:"Tiangong";onClicked:wallpaperScene.selection=1}
+   Action {enabled:wallpaperScene.overlay===1;text:"ISS";onClicked:wallpaperScene.selection=0}
+   Action {enabled:wallpaperScene.overlay===1;text:"Tiangong";onClicked:wallpaperScene.selection=1}
   }
   RowLayout {Layout.fillWidth:true;spacing:10
    Action {text:wallpaperScene.paused?qsTr("Resume"):qsTr("Pause");onClicked:wallpaperScene.paused=!wallpaperScene.paused}
