@@ -3,5 +3,13 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")/.."
 mkdir -p build
 cd build
-qmake6 ../mission-control.pro
+# Qt Shader Tools is optional. The software painter remains usable without it.
+qsb="$(qmake6 -query QT_HOST_LIBEXECS)/qsb"
+[[ -x $qsb ]] || qsb="$(qmake6 -query QT_HOST_BINS)/qsb"
+if [[ -x $qsb ]] && "$qsb" --glsl "100 es,120,150" -o earth.frag.qsb ../src/earth.frag; then
+    echo '<RCC><qresource prefix="/"><file>earth.frag.qsb</file></qresource></RCC>' > earth.qrc
+    qmake6 ../mission-control.pro CONFIG+=earth_shader
+else
+    qmake6 ../mission-control.pro
+fi
 make -j2

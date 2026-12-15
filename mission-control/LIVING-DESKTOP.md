@@ -15,6 +15,36 @@ wallpaper or create a login entry. Move the pointer to the top centre for contro
 | C | Toggle constellation lines. |
 | Space / H / Escape | Pause motion, show help or close the preview. |
 
+## Cinematic variant · isolated trial
+
+Press **F** for a full-screen comparison and F again to return to the window.
+The sample clock is pinned to the Nashville observation. The foreground paths,
+time labels and instruments are drawn by Qt. The sample ISS replays a portion of
+the path. Live data comes from the read-only local bridge, never from the artwork.
+
+- Mission Control uses a projected sphere. The optional Qt shader computes
+  the tilted surface normal, solar shading, city lights and limb scattering.
+  Without Qt Shader Tools at build time or with Qt software rendering, the
+  painter uses the same projection with a software lighting approximation.
+  The flare is decorative. The timeline shows local events and a current-time
+  marker, using UTC instants and observing-site clock labels. After midnight
+  or outside the evening span it switches to a rolling seven-hour view.
+- Living Sky displays the actual azimuth and elevation on an illustrated
+  Tennessee backdrop. The displayed bearing defaults to southeast for the
+  demo pass, south for live data. The unlabelled background stars and hills
+  are artwork. Only the overlay uses the calculated catalogue and horizon.
+  Solid path segments are past, dotted segments are ahead.
+- Orbital uses a fixed illustrated coastal sunrise with animated optical
+  glow and sea reflections. It is not an Earth camera feed. Press S to
+  switch to the rotating globe with real projected tracks or cycle back
+  to the sunrise. The globe overlay and still image do not share a projection.
+
+The three new background plates are original generated illustrations derived
+from the approved OMANOVA concepts. Night lights use the 3600 × 1800
+[NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)
+map. For a future install the separate renderer needs Update Mission Control.
+Do not use that action to try this isolated sample.
+
 ## Desktop preferences
 
 On an installed build, open Settings → Mission Control wallpaper. The optional
@@ -41,7 +71,7 @@ The live renderer reads the active profile through the existing offline bridge.
 A five-second data refresh is independent of the animation rate. Missing, old or
 future frames withhold data. There is no switch to the sample when live data fails.
 The chart looks up with east left. The facing view increases bearing to the right.
-The cyan skyline follows the saved terrain and manual horizon. Mountains, haze and
+The shaded obstruction mask follows the saved terrain and manual horizon. Mountains, haze and
 the faint decorative sky are illustrative. Moon size and orientation are schematic.
 The globe shows projected ground tracks and uses a rotating camera. The day/night
 blend uses the apparent solar vector in Earth-fixed coordinates. Clouds and city

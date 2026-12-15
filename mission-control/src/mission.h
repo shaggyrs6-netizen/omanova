@@ -14,6 +14,9 @@ class Mission : public QQuickPaintedItem {
  Q_PROPERTY(QVariantMap options READ options NOTIFY optionsChanged)
  Q_PROPERTY(QVariantMap briefing READ briefing NOTIFY briefingChanged)
  Q_PROPERTY(bool suspended READ wallpaperSuspended NOTIFY briefingChanged)
+ Q_PROPERTY(bool shaderAvailable READ shaderAvailable CONSTANT)
+ Q_PROPERTY(bool accelerated MEMBER accelerated NOTIFY styleChanged)
+ Q_PROPERTY(double longitude READ viewLongitude NOTIFY changed)
  Q_PROPERTY(int style MEMBER style NOTIFY styleChanged)
  Q_PROPERTY(QColor accent MEMBER accent NOTIFY optionsChanged)
  Q_PROPERTY(int facing MEMBER facing NOTIFY styleChanged)
@@ -35,6 +38,9 @@ public:
  QVariantMap options() const {return prefs;}
  QVariantMap briefing() const;
  void loadSample();
+ bool shaderAvailable() const;
+ bool accelerated=false;
+ double lastOverlay=-1;
  int style=-1, facing=180, overlay=1;
  QColor accent=QColor("#64ecff");
  bool lines=true, atmosphere=true;

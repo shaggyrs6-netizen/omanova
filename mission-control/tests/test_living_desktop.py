@@ -36,6 +36,7 @@ esac
 
     def test_first_use(self):
         d=self.helper('status')
+        self.assertTrue(d['cinematic'])
         self.assertFalse(d['running'] or d['autostart'])
         self.assertEqual(d['display'],'primary')
         self.assertEqual(d['outputs'],['DP-1','HDMI-A-1'])
@@ -62,6 +63,20 @@ esac
                           ('frameRate','60'),('autostart','1')]:
             self.helper('power',key,value,ok=False)
             self.assertEqual(self.config.read_bytes(),before)
+
+    def test_cinematic_pass_and_local_axis(self):
+        extra=json.loads((ROOT/'assets/demo-axis.json').read_text())
+        axis=extra['axis']
+        self.assertEqual(axis['ticks'][0]['clock'],'16:43')
+        self.assertEqual(axis['ticks'][-1]['clock'],'00:00')
+        self.assertEqual(axis['ticks'][-1]['time'],axis['end'])
+        offsets=[p['offset'] for p in extra['arc']]
+        self.assertEqual(offsets,sorted(set(offsets)))
+        self.assertTrue(offsets[0]<0<offsets[-1])
+        now=extra['arc'][offsets.index(0)]
+        self.assertAlmostEqual(now['az'],145.69,places=1)
+        self.assertAlmostEqual(now['el'],17.21,places=1)
+        self.assertTrue(all(p['el']>=0 for p in extra['arc']))
 
     def test_sample_is_labelled_and_has_a_solar_vector(self):
         frame=json.loads((ROOT/'assets/nashville.json').read_text())

@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 RENDERER = Path("build/omanova-mission-control-preview")
 FILES = ("bin/wallpaper", "startup_options.py", "live_bridge.py")
-POWER_MARKER = "living-desktop-v1"
+POWER_MARKER = "cinematic-desktop-v1"
 
 
 def executable(path):

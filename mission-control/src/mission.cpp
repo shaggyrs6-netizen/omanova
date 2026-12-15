@@ -16,7 +16,7 @@
 #include <QProcessEnvironment>
 #include <QFontMetricsF>
 namespace {
-constexpr int globeSize = 768;
+constexpr int globeSize = 1024;
 constexpr int motionIntervalMs = 33;
 constexpr int reducedIntervalMs = 67;
 constexpr qsizetype monitorReplyLimit = 256 * 1024;
@@ -82,6 +82,10 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
   const double maxDelta = qMax(.15, timer.interval() * .002);
   m_elapsed += qMin(clock.restart() / 1000., maxDelta) * (m_reduced ? .12 : 1.);
   emit changed();
+  if (style==2 && !overlay) return;
+  // Only redraw the path layer after appreciable motion on the surface.
+  if (accelerated && (!overlay || m_elapsed-lastOverlay<.15)) return;
+  lastOverlay=m_elapsed;
   update();
  });
  syncAnimationTimer();
@@ -94,7 +98,7 @@ void Mission::syncAnimationTimer() {
   timer.stop();
   return;
  }
- int interval = style==1 ? 200 : m_reduced ? reducedIntervalMs : motionIntervalMs;
+ int interval = style==1 ? 200 : (style==2 && !overlay) ? 67 : m_reduced ? reducedIntervalMs : motionIntervalMs;
  if (m_wallpaperRate > 0)
   interval = qMax(interval, qRound(1000. / m_wallpaperRate));
  if (timer.isActive() && timer.interval() == interval) return;
@@ -336,7 +340,7 @@ void Mission::drawEarth(QPainter*p,QRectF area){
 void Mission::paint(QPainter*p){p->setRenderHint(QPainter::Antialiasing);hits.fill(QPointF(-10000,-10000),4);
  if(style>=0){
    p->setRenderHint(QPainter::SmoothPixmapTransform);
-   if(style==1) horizon(p); else desktopEarth(p);
+   if(style==1) horizon(p); else if(style!=2 || overlay) desktopEarth(p);
    return;
  }
  QLinearGradient bg(0,0,width(),height());bg.setColorAt(0,QColor("#040d1c"));bg.setColorAt(.5,QColor("#061729"));bg.setColorAt(1,QColor("#020812"));p->fillRect(boundingRect(),bg);

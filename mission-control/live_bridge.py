@@ -59,6 +59,48 @@ def cards(state, settings, place, now, read, utc, forecast_key, weather_hours):
     return {'passes':passes,'weather':cloud,'launch':launch,'snapshotFresh':valid}
 
 
+def night_axis(eph, ts, place, now):
+    """UTC intervals with site-local labels, including offset transitions."""
+    from skyfield import almanac
+    from skyfield.api import wgs84
+    from astronomy import iso
+    zone = ZoneInfo(place["timezone"])
+    local = now.astimezone(zone)
+    midnight = local.replace(hour=0,minute=0,second=0,microsecond=0)
+    if local.hour >= 12:
+        midnight += timedelta(days=1)
+    day = midnight.astimezone(UTC)
+    start = day - timedelta(hours=12)
+    end = day + timedelta(hours=12)
+    site = wgs84.latlon(place["lat"],place["lon"],elevation_m=place.get("elevation",0))
+    events = []
+    def add(when, label):
+        events.append(dict(time=iso(when),label=label,clock=when.astimezone(zone).strftime("%H:%M")))
+    for body,labels,func in [
+        ("sun",("Sunset","Sunrise"),almanac.sunrise_sunset(eph,site)),
+        ("moon",("Moonset","Moonrise"),almanac.risings_and_settings(eph,eph["moon"],site,radius_degrees=.26))
+    ]:
+        times, flags = almanac.find_discrete(ts.from_datetime(start),ts.from_datetime(end),func)
+        for t,flag in zip(times,flags):
+            add(t.utc_datetime(),labels[int(flag)])
+    add(day,"Midnight")
+    # Use the first sunset / midnight span in the evening, roll on after midnight.
+    sunset=next((e for e in events if e["label"]=="Sunset"),None)
+    if sunset and local.hour>=12 and sunset['time']<=iso(now) and (day-now)>timedelta(minutes=30):
+        left=datetime.fromisoformat(sunset['time'])
+        right=day
+    else:
+        left=now.replace(minute=0,second=0,microsecond=0)-timedelta(hours=1)
+        right=left+timedelta(hours=7)
+    cursor=left.replace(minute=0,second=0,microsecond=0)
+    while cursor<=right:
+        if cursor>=left and cursor!=day:
+            add(cursor,"")
+        cursor+=timedelta(hours=1)
+    return dict(start=iso(left),end=iso(right),ticks=sorted(
+        [e for e in events if iso(left)<=e['time']<=iso(right)],key=lambda e:e["time"]))
+
+
 def build(runtime,state,now=None):
     # Imports inherit an isolated data root in tests, the real configured root in live use.
     os.environ['XDG_DATA_HOME']=str(state.parent)
@@ -77,6 +119,8 @@ def build(runtime,state,now=None):
     ts=load.timescale(builtin=True)
     with closing(load_file(str(runtime/'assets/de440s.bsp'))) as eph:
         chart=sky_chart(eph,ts,p,terrain,now)
+        axis=night_axis(eph,ts,p,now)
+        site=wgs84.latlon(p["lat"],p["lon"],elevation_m=p.get("elevation",0)+p.get("observingHeight",1.7))
         rows,_=cached_rows(state,False,runtime)
         layer=calculate(rows,STATIONS,ts,eph,p,terrain,now)
         by={}
@@ -91,6 +135,12 @@ def build(runtime,state,now=None):
             positions=sat.at(times)
             if any(positions.message):raise ValueError('Track unavailable')
             track=wgs84.subpoint_of(positions)
+            if r["el"]>=0:
+                offsets=list(range(-480,481,5))
+                samples=ts.from_datetimes([now+timedelta(seconds=s) for s in offsets])
+                el,az,_=(sat-site).at(samples).altaz()
+                r["arc"]=[dict(az=float(a),el=float(b),offset=s)
+                          for a,b,s in zip(az.degrees,el.degrees,offsets) if b>=0]
             r.update(lat=float(sub.latitude.degrees),lon=float(sub.longitude.degrees),altitudeKm=float(sub.elevation.km),
                      groundTrack=[[float(a),float(b)] for a,b in zip(track.longitude.degrees,track.latitude.degrees)])
         t=ts.from_datetime(now);moon={'fraction':float(almanac.fraction_illuminated(eph,'moon',t)),
@@ -120,7 +170,8 @@ def build(runtime,state,now=None):
             if type(value) in (float,int) and 0<=value<=5000:
                 selected_cards["wind"]=f"{value:.0f} km/s"
     return {'mode':'live','generated':iso(now),'localDate':now.astimezone(ZoneInfo(p['timezone'])).strftime('%a   %d %b   %Y'),'localClock':now.astimezone(ZoneInfo(p['timezone'])).strftime('%H:%M:%S'),
-            'utcClock':now.strftime('%H:%M:%S'),'zone':p['timezone'],'sunlight':sunlight,'chart':chart,'satellites':layer,
+            'utcClock':now.strftime('%H:%M:%S'),'zone':p['timezone'],'sunlight':sunlight,'axis':axis,
+            'zoneShort':now.astimezone(ZoneInfo(p['timezone'])).tzname(),'chart':chart,'satellites':layer,
             'observer':{'lat':p['lat'],'lon':p['lon']},'moon':moon,'cards':selected_cards,
             'miles':settings.get('distance_unit')=='mi',
             'basis':'Read-only local data · calculated SGP4, not telemetry · sky looks up: east left · globe ground tracks ±45 min · visibility uncertain'}

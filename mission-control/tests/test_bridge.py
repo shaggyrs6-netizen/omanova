@@ -52,6 +52,9 @@ class BridgeTests(unittest.TestCase):
    code="import socket,runpy,sys; socket.socket.connect=lambda *a:(_ for _ in ()).throw(RuntimeError('Network forbidden')); sys.argv=sys.argv[1:];runpy.run_path(sys.argv[0],run_name='__main__')"
    result=subprocess.run([sys.executable,'-B','-c',code,str(ROOT/'mission-control/live_bridge.py'),'--runtime',str(ROOT),'--state',str(state)],capture_output=True,text=True,timeout=20)
    self.assertEqual(result.returncode,0,result.stderr);d=json.loads(result.stdout);self.assertEqual(d['mode'],'live');self.assertGreater(len(d['chart']['stars']),100);self.assertEqual(len(d['satellites']['objects']),2)
+   self.assertLessEqual(d["axis"]["start"],d["generated"])
+   self.assertLess(d["generated"],d["axis"]["end"])
+   self.assertTrue(d["zoneShort"])
    self.assertEqual(before,{str(p):p.read_bytes() for p in Path(temp).rglob('*') if p.is_file()})
    for r in rows:r['EPOCH']=(datetime.now(UTC)-timedelta(hours=49)).replace(tzinfo=None).isoformat(timespec='microseconds')
    (state/'orbit.json').write_text(json.dumps({'data':rows}))
