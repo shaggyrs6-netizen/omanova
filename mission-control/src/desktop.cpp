@@ -55,6 +55,10 @@ void station(QPainter *p, QPointF pt, int index, QColor ink, double scale) {
   p->restore();
 }
 } // namespace
+void StationIcon::paint(QPainter *p) {
+  p->setRenderHint(QPainter::Antialiasing);
+  station(p,boundingRect().center(),stationId,ink,width()/64.);
+}
 void Mission::loadSample() {
   QFile f(":/assets/nashville.json");
   if (!f.open(QIODevice::ReadOnly))
@@ -237,57 +241,7 @@ void Mission::desktopEarth(QPainter *p) {
       }
     }
   }
-  if (!feedFresh() || !overlay)
-    return;
-  double z;
-  auto home = frame["observer"].toObject();
-  auto h = globePoint(home["lon"].toDouble(), home["lat"].toDouble(), center, r,
-                      1, &z);
-  if (z > 0) {
-    p->setBrush(Qt::white);
-    p->setPen(QPen(QColor("#04203b"), 1));
-    p->drawEllipse(h, 4, 4);
-    p->setBrush(Qt::NoBrush);
-    p->setPen(accent);
-    p->drawEllipse(h, 9, 9);
-  }
-  for (int i = 1; i >= 0; --i) {
-    auto sat = liveStation(i);
-    if (sat.isEmpty() || (overlay > 1 && overlay != 2 + i))
-      continue;
-    QColor ink = i ? gold : accent;
-    QPainterPath trail[2];
-    auto points = sat["groundTrack"].toArray();
-    for (int j = 1; j < points.size(); ++j) {
-      auto project = [&](int k, double &front) {
-        auto a = points[k].toArray();
-        return globePoint(a[0].toDouble(), a[1].toDouble(), center, r, 1,
-                          &front);
-      };
-      double z1, z2;
-      auto from = project(j - 1, z1), to = project(j, z2);
-      if (z1 < 0 || z2 < 0)
-        continue;
-      auto &part = trail[j > points.size() / 2];
-      if (part.isEmpty() || QLineF(part.currentPosition(), from).length() > 1)
-        part.moveTo(from);
-      part.lineTo(to);
-    }
-    p->setBrush(Qt::NoBrush);
-    for (int j = 0; j < 2; j++) {
-      QPen pen(ink, qBound(1., r * .0035, 2.7),
-               j ? Qt::DashLine : Qt::SolidLine);
-      p->setPen(pen);
-      p->drawPath(trail[j]);
-    }
-    auto pt = globePoint(sat["lon"].toDouble(), sat["lat"].toDouble(), center,
-                         r, 1, &z);
-    if (z <= 0)
-      continue;
-    station(p, pt, i, ink, qBound(.65, r / 310., 1.4));
-    tag(p, {qBound(10., pt.x() + 18, width() - 104), pt.y() - 18},
-        i ? "TIANGONG" : "ISS", ink);
-  }
+
 }
 
 void Mission::horizon(QPainter *p) {
@@ -411,40 +365,6 @@ void Mission::horizon(QPainter *p) {
     int a = (qRound(facing + (x - w / 2) / scale) % 360 + 360) % 360;
     return profile.size() == 360 ? profile[a].toDouble() : 0.;
   };
-  if (overlay)
-    for (int i = 0; i < 2; ++i) {
-      auto sat = liveStation(i);
-      if (!sat["clear"].toBool() || (overlay > 1 && overlay != 2 + i))
-        continue;
-      QColor c = i ? gold : accent;
-      // The supplied points are time ordered and already topocentric.
-      auto arc = sat["arc"].toArray();
-      double play = sample ? fmod(m_elapsed + 30., 120.) - 30. : 0.;
-      auto pt = at(sat);
-      p->setBrush(Qt::NoBrush);
-      for (int j = 1; j < arc.size(); ++j) {
-        auto first = arc[j - 1].toObject(), last = arc[j].toObject();
-        auto a = at(first), b = at(last);
-        if (abs(a.x() - b.x()) > w * .45)
-          continue;
-        double t0 = first["offset"].toDouble(), t1 = last["offset"].toDouble();
-        if (t0 <= play && play <= t1 && t1 > t0)
-          pt = a + (b - a) * ((play - t0) / (t1 - t0));
-        if (first["el"].toDouble() < limit(a.x()) ||
-            last["el"].toDouble() < limit(b.x()))
-          continue;
-        p->setPen(QPen(fade(c, t1 <= play ? .97 : .80), qMax(1., h / 760.),
-                       t1 <= play ? Qt::SolidLine : Qt::DotLine));
-        p->drawLine(a, b);
-      }
-      if (pt.x() < 0 || pt.x() > w || pt.y() < 0)
-        continue;
-      station(p, pt, i, c, qBound(.58, h / 1030., 1.5));
-      tag(p, {qMin(w - 165., pt.x() + 19), qMax(24., pt.y() - 14)},
-          (i ? QString("TIANGONG   ") : QString("ISS   ")) +
-              frame["localClock"].toString().left(5),
-          Qt::white, qMax(12, int(h / 62)));
-    }
   if (!atmosphere)
     p->fillRect(QRectF(0, base, w, h - base), QColor("#071622"));
   if (profile.size() == 360) {

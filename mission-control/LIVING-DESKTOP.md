@@ -86,7 +86,9 @@ under [CC BY-SA 4.0](../observatory/final_sky/HYG-LICENSE.md), David Nash / Astr
 ## Power and validation
 
 Animation limits are 30, 15, 5 fps or Still. Still keeps fresh data. Living Sky
-only redraws on data or preference changes in live mode. A separate battery cap
+keeps its background still between updates. Visible station markers and tracks
+move on a separate layer using one-second predicted positions between the
+five-second refreshes. Positions expire after 15 seconds. A separate battery cap
 applies on discharge. Each output checks Hyprland every two seconds and suspends
 animation and sky polling when the monitor powers off, a lock is reported or a
 solitary full-screen application covers the output. Compositors with no compatible

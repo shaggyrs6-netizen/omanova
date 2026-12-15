@@ -8,7 +8,7 @@ Window {
     width: 1596; height: 668
     minimumWidth: wallpaperMode ? 0 : 720
     minimumHeight: wallpaperMode ? 0 : 450
-    title: "OMANOVA   /   Living Desktop     •     1  Mission Control     2  Living Sky     3  Orbital     /     H  Help"
+    title: "OMANOVA   /   Living Desktop   /   Smooth motion     •     1  Mission Control     2  Living Sky     3  Orbital     /     H  Help"
     color: "#02070f"
     property int previewStyle: -1
     property int previewFacing: -1
@@ -108,6 +108,7 @@ Window {
         x:root.mode===1?0:root.tall?0:root.width*.686-width/2
         y:root.mode===1?0:root.tall?root.height*.52-height/2:root.height*.062-height*.064
     }
+    StationOverlay { id: moving; sourceScene: scene; x:scene.x; y:scene.y; width:scene.width; height:scene.height }
     // The azimuthal chart is regenerated only when a new observing frame arrives.
     Canvas {
         id:radar
@@ -116,12 +117,33 @@ Window {
         x:root.width*.022;y:root.height*(root.wide?.46:.403)-height/2
         property var snapshot:root.dataFrame
         property color hue:root.accent
-        property int filterMode:scene.overlay
+        Repeater {
+            model: 2
+            delegate: Item {
+                required property int index
+                readonly property var dot: moving.tracks[index]?.radar
+                visible: !!dot
+                x: radar.width*(.5+.45*(dot?.x ?? 0))
+                y: radar.height*(.5+.45*(dot?.y ?? 0))
+                layer.enabled: visible
+                layer.smooth: true
+                width: 48*root.unit; height: 32*root.unit
+                transform: Translate { x:-24*root.unit; y:-26*root.unit }
+                Rectangle {
+                    anchors.horizontalCenter:parent.horizontalCenter
+                    y:22*root.unit;width:8*root.unit;height:width;radius:width/2;color:radar.hue
+                }
+                Text {
+                    anchors.horizontalCenter:parent.horizontalCenter
+                    font.family:"monospace";font.pixelSize:Math.round(13*root.unit)
+                    text:index?"CSS":"ISS";color:radar.hue
+                }
+            }
+        }
         property bool linesEnabled:scene.lines
         onVisibleChanged:requestPaint()
         onSnapshotChanged:requestPaint()
         onHueChanged:requestPaint()
-        onFilterModeChanged:requestPaint()
         onLinesEnabledChanged:requestPaint()
         onWidthChanged:requestPaint()
         onPaint:{
@@ -152,12 +174,6 @@ Window {
             c.globalAlpha=1;c.fillStyle="#ffbd76"
             for(let body of (snapshot.chart?.objects||[])){
                 if(body.clear){let p=pt(body);circle(p[0],p[1],3*root.unit,true)}
-            }
-            c.font=Math.round(13*root.unit)+"px monospace";c.textAlign="center"
-            if(filterMode)for(let sat of (snapshot.stations||[])){
-                if(!sat.clear||(filterMode===2&&sat.id!==25544)||(filterMode===3&&sat.id!==48274))continue
-                let p=pt(sat);c.fillStyle=hue;circle(p[0],p[1],4*root.unit,true)
-                c.fillText(sat.id===25544?"ISS":"CSS",p[0],p[1]-9*root.unit)
             }
             c.fillStyle="#dcefff";c.font="bold "+Math.round(15*root.unit)+"px sans-serif"
             c.fillText("N",0,-R-5*root.unit);c.fillText("S",0,R+14*root.unit)

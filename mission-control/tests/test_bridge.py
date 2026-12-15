@@ -55,6 +55,12 @@ class BridgeTests(unittest.TestCase):
    self.assertLessEqual(d["axis"]["start"],d["generated"])
    self.assertLess(d["generated"],d["axis"]["end"])
    self.assertTrue(d["zoneShort"])
+   for station in d['satellites']['objects']:
+    points=station['motion']
+    self.assertEqual(len(points),17)
+    self.assertTrue(all(len(point)==4 for point in points))
+    self.assertNotEqual(points[0],points[1])
+    self.assertLess(abs(points[0][1]-station['lat']),.1)
    self.assertEqual(before,{str(p):p.read_bytes() for p in Path(temp).rglob('*') if p.is_file()})
    for r in rows:r['EPOCH']=(datetime.now(UTC)-timedelta(hours=49)).replace(tzinfo=None).isoformat(timespec='microseconds')
    (state/'orbit.json').write_text(json.dumps({'data':rows}))

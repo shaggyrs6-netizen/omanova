@@ -25,6 +25,7 @@ int main(int argc,char**argv){
  QGuiApplication app(argc,argv);app.setApplicationName("Mission Control Preview");app.setDesktopFileName("omanova-mission-control-preview");QQuickStyle::setStyle("Basic");
  const bool wallpaper=app.arguments().contains("--wallpaper");
  if(wallpaper && QGuiApplication::platformName()!="wayland"){qCritical("Wallpaper trial requires Wayland; no desktop changes made");return 12;}
+ qmlRegisterType<StationIcon>("MissionControl",1,0,"StationIcon");
  qmlRegisterType<Mission>("MissionControl",1,0,"MissionScene");
  const bool desktop = wallpaper || app.arguments().contains("--desktop");
  const QUrl source(desktop ? "qrc:/Desktop.qml" : "qrc:/Main.qml");
@@ -36,8 +37,12 @@ int main(int argc,char**argv){
  auto args=app.arguments();auto mission=window->findChild<Mission*>("missionScene");
  if (!mission) return 2;
  const auto configPath=QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)+"/omanova/wallpaper-power.json";
- if(desktop && !args.contains("--live")) mission->loadSample();
  if(desktop && !wallpaper) mission->configureWallpaperPower(configPath);
+ if(desktop && !args.contains("--live")) mission->loadSample();
+ if(args.contains("--qa-motion")){
+  if(!desktop || wallpaper || args.contains("--live"))return 14;
+  return mission->checkSampleMotion()?0:15;
+ }
  if(desktop && !wallpaper && args.contains("--capture")){
     auto dir=args.value(args.indexOf("--capture")+1);
     if(dir.isEmpty() || !QDir().mkpath(dir))return 40;

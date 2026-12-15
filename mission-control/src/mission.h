@@ -16,6 +16,7 @@ class Mission : public QQuickPaintedItem {
  Q_PROPERTY(bool suspended READ wallpaperSuspended NOTIFY briefingChanged)
  Q_PROPERTY(bool shaderAvailable READ shaderAvailable CONSTANT)
  Q_PROPERTY(bool accelerated MEMBER accelerated NOTIFY styleChanged)
+ Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
  Q_PROPERTY(double longitude READ viewLongitude NOTIFY changed)
  Q_PROPERTY(int style MEMBER style NOTIFY styleChanged)
  Q_PROPERTY(QColor accent MEMBER accent NOTIFY optionsChanged)
@@ -38,9 +39,10 @@ public:
  QVariantMap options() const {return prefs;}
  QVariantMap briefing() const;
  void loadSample();
+ bool checkSampleMotion();
  bool shaderAvailable() const;
  bool accelerated=false;
- double lastOverlay=-1;
+ QVariantList tracks() const;
  int style=-1, facing=180, overlay=1;
  QColor accent=QColor("#64ecff");
  bool lines=true, atmosphere=true;
@@ -68,11 +70,16 @@ signals:void changed();
  void optionsChanged();
  void briefingChanged();
  void styleChanged();
+ void tracksChanged();
 protected:void mousePressEvent(QMouseEvent*)override;
 private:
  bool m_paused=false,m_reduced=false,m_trails=true;int m_selection=0,m_view=0;double m_elapsed=0,m_centreLongitude=-76.;
  bool m_live=false;QJsonObject frame;QProcess helper;QTimer refresh,timeout;QByteArray pending;QString runtimePath,bridgePath,statePath;
  void poll();
+ QJsonObject priorStations[2];
+ qint64 previousEpoch=0, frameEpoch=0, receivedAt=0;
+ bool hasSkyMotion() const;
+
  QVariantMap prefs;
  QImage night, daylight;
  qint64 sunMinute=-1;
@@ -105,4 +112,18 @@ private:
  QRectF skyRect,earthRect;QVector<QPointF> hits;
  QPointF satellite(int,double,const QRectF&)const;
  void drawSky(QPainter*,QRectF);void drawEarth(QPainter*,QRectF);void prepareGlobe();void bakeGlobe();
+};
+
+// A fixed texture. The scene graph moves it without re-rasterising its panels.
+class StationIcon : public QQuickPaintedItem {
+ Q_OBJECT
+ Q_PROPERTY(int stationId MEMBER stationId NOTIFY designChanged)
+ Q_PROPERTY(QColor ink MEMBER ink NOTIFY designChanged)
+public:
+ StationIcon() { setAntialiasing(true); connect(this,&StationIcon::designChanged,this,[this]{update();}); }
+ int stationId=0;
+ QColor ink;
+ void paint(QPainter *p) override;
+signals:
+ void designChanged();
 };

@@ -30,10 +30,15 @@ static void diamond(QPainter*p,QPointF pos,QColor color,bool selected){
  QPolygonF poly;poly<<pos+QPointF(0,-6)<<pos+QPointF(6,0)<<pos+QPointF(0,6)<<pos+QPointF(-6,0);p->setPen(QPen(color,1.5));p->setBrush(selected?color:QColor("#081726"));p->drawPolygon(poly);
 }
 Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
+ connect(this,&Mission::changed,this,&Mission::tracksChanged);
+ connect(this,&Mission::styleChanged,this,&Mission::tracksChanged);
+ connect(this,&Mission::briefingChanged,this,&Mission::tracksChanged);
+ connect(this,&QQuickItem::widthChanged,this,&Mission::tracksChanged);
+ connect(this,&QQuickItem::heightChanged,this,&Mission::tracksChanged);
  connect(this,&Mission::styleChanged,this,[this]{syncAnimationTimer();update();});
  connect(this,&Mission::optionsChanged,this,[this]{update();});
- freshness.setSingleShot(true);
- connect(&freshness,&QTimer::timeout,this,[this]{emit briefingChanged();update();});
+ freshness.setSingleShot(true);freshness.setTimerType(Qt::PreciseTimer);
+ connect(&freshness,&QTimer::timeout,this,[this]{syncAnimationTimer();emit briefingChanged();update();});
  setAntialiasing(true);setAcceptedMouseButtons(Qt::LeftButton);texture.load(":/assets/earth.jpg");texture=texture.convertToFormat(QImage::Format_RGB32);prepareGlobe();
  QRandomGenerator rng(4261);for(int i=0;i<650;i++){stars<<QPointF(rng.generateDouble(),rng.generateDouble());sizes<<(.4+rng.generateDouble()*1.25);}
  connect(this, &QQuickItem::windowChanged, this, [this](QQuickWindow *window) {
@@ -82,10 +87,8 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
   const double maxDelta = qMax(.15, timer.interval() * .002);
   m_elapsed += qMin(clock.restart() / 1000., maxDelta) * (m_reduced ? .12 : 1.);
   emit changed();
-  if (style==2 && !overlay) return;
-  // Only redraw the path layer after appreciable motion on the surface.
-  if (accelerated && (!overlay || m_elapsed-lastOverlay<.15)) return;
-  lastOverlay=m_elapsed;
+  // Only the software globe needs a new background for each animation tick.
+  if (style==1 || accelerated || (style==2 && !overlay)) return;
   update();
  });
  syncAnimationTimer();
@@ -93,12 +96,12 @@ Mission::Mission(QQuickItem*p):QQuickPaintedItem(p){
 
 void Mission::syncAnimationTimer() {
  const auto visibility = window() ? window()->visibility() : QWindow::Hidden;
- if ((style==1 && (!sample || !overlay)) || m_wallpaperSuspended || m_paused || m_wallpaperRate == 0 || !isVisible() ||
+ if ((style==1 && !hasSkyMotion()) || m_wallpaperSuspended || m_paused || m_wallpaperRate == 0 || !isVisible() ||
      visibility == QWindow::Hidden || visibility == QWindow::Minimized) {
   timer.stop();
   return;
  }
- int interval = style==1 ? 200 : (style==2 && !overlay) ? 67 : m_reduced ? reducedIntervalMs : motionIntervalMs;
+ int interval = (style==2 && !overlay) ? 67 : m_reduced ? reducedIntervalMs : motionIntervalMs;
  if (m_wallpaperRate > 0)
   interval = qMax(interval, qRound(1000. / m_wallpaperRate));
  if (timer.isActive() && timer.interval() == interval) return;
@@ -157,6 +160,7 @@ void Mission::setWallpaperSuspended(bool off) {
  }
  if (!runtimePath.isEmpty()) {
   frame = {};
+  syncAnimationTimer();
   refresh.start();
   poll();
  }
@@ -389,14 +393,20 @@ QJsonObject Mission::liveStation(int i)const{
 void Mission::applyFrame(QJsonObject data)
 {
     if (m_wallpaperSuspended) return;
+    const bool sameSite=m_live && feedFresh() && frame["observer"]==data["observer"];
+    previousEpoch=frameEpoch;
+    for (int i=0;i<2;++i) priorStations[i]=sameSite?liveStation(i):QJsonObject{};
+    receivedAt=QDateTime::currentMSecsSinceEpoch();
     const double longitude = data["observer"].toObject()["lon"].toDouble(std::numeric_limits<double>::quiet_NaN());
     if (std::isfinite(longitude) && longitude >= -180 && longitude <= 180)
         m_centreLongitude = longitude;
     frame = data;
     sample = false;
     auto generated=QDateTime::fromString(data["generated"].toString(),Qt::ISODateWithMs);
+    frameEpoch=generated.toMSecsSinceEpoch();
     freshness.start(int(std::clamp<qint64>(15010-generated.msecsTo(QDateTime::currentDateTimeUtc()),1,15010)));
     m_live = true;
+    syncAnimationTimer();
     emit briefingChanged();
     emit changed();
     update();

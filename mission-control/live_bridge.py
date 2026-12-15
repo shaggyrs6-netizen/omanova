@@ -135,6 +135,16 @@ def build(runtime,state,now=None):
             positions=sat.at(times)
             if any(positions.message):raise ValueError('Track unavailable')
             track=wgs84.subpoint_of(positions)
+            # Dense, time-stamped positions span the entire 15-second frame lifetime.
+            # Align samples to UTC seconds so consecutive refreshes share knots.
+            anchor=now.replace(microsecond=0)
+            sample_times=ts.from_datetimes([anchor+timedelta(seconds=s) for s in range(17)])
+            samples=sat.at(sample_times)
+            if any(samples.message):raise ValueError("Station interpolation unavailable")
+            subpoints=wgs84.subpoint_of(samples)
+            elevations,bearings,_=(sat-site).at(sample_times).altaz()
+            r["motion"]=[[float(lon),float(lat),float(az),float(el)] for lon,lat,az,el in zip(
+                subpoints.longitude.degrees,subpoints.latitude.degrees,bearings.degrees,elevations.degrees)]
             if r["el"]>=0:
                 offsets=list(range(-480,481,5))
                 samples=ts.from_datetimes([now+timedelta(seconds=s) for s in offsets])
@@ -169,7 +179,7 @@ def build(runtime,state,now=None):
             value=row.get("speed")
             if type(value) in (float,int) and 0<=value<=5000:
                 selected_cards["wind"]=f"{value:.0f} km/s"
-    return {'mode':'live','generated':iso(now),'localDate':now.astimezone(ZoneInfo(p['timezone'])).strftime('%a   %d %b   %Y'),'localClock':now.astimezone(ZoneInfo(p['timezone'])).strftime('%H:%M:%S'),
+    return {'mode':'live','generated':now.isoformat(timespec='milliseconds'),'localDate':now.astimezone(ZoneInfo(p['timezone'])).strftime('%a   %d %b   %Y'),'localClock':now.astimezone(ZoneInfo(p['timezone'])).strftime('%H:%M:%S'),
             'utcClock':now.strftime('%H:%M:%S'),'zone':p['timezone'],'sunlight':sunlight,'axis':axis,
             'zoneShort':now.astimezone(ZoneInfo(p['timezone'])).tzname(),'chart':chart,'satellites':layer,
             'observer':{'lat':p['lat'],'lon':p['lon']},'moon':moon,'cards':selected_cards,
