@@ -8,7 +8,7 @@ OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-> **0.3.0 · Living Desktop** brings three optional animated wallpapers to Omarchy. [Release notes](docs/RELEASE-0.3.0.md) · [Changelog](CHANGELOG.md)
+> **0.3.1 · Wallpaper login compatibility** fixes Start at login on systems without `omarchy-control`. [Release notes](docs/RELEASE-0.3.1.md) · [Living Desktop](docs/RELEASE-0.3.0.md) · [Changelog](CHANGELOG.md)
 
 Open **My Night → Plan My Night**. Choose your available time and kit, review up to 12 stops and save the itinerary offline or follow it in red Field Mode. Use **I saw it**, **Couldn’t see it** or **Skip**. Saved observations stay local. Rebuild the plan after two hours.
 
@@ -213,7 +213,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.3.1 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```
