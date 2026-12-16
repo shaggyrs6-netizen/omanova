@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — Wallpaper login compatibility
+
+- Fix [#6](https://github.com/shaggyrs6-netizen/omanova/issues/6), reported by @joelohrdev on Omarchy 4.6.1. Start at login and Turn wallpaper off now work without `omarchy-control` using the managed XDG entry. Installed Omarchy Control still handles changes when available.
+- Existing users should restore the desktop for this session, update OMANOVA and choose **Update Mission Control** in Settings. Wallpaper login remains opt-in and independent of worker startup.
+
 ## 0.3.0 — Living Desktop
 
 - Choose Mission Control, Living Sky or Orbital. Set direction, satellite overlays, accent, information density, atmospheric haze and displays in Observatory Settings.

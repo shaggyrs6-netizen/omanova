@@ -266,7 +266,7 @@ ColumnLayout {
                         visible: page.wallpaper?.needsUpgrade === true
                         text: wallpaperSection.state?.running
                             ? qsTr("Use Restore desktop in Mission Control before updating it.")
-                            : qsTr("Update Mission Control for the cinematic desktop views.")
+                            : qsTr("Update Mission Control for the latest wallpaper and login controls.")
                         color: App.Palette.muted
                     }
                     ColumnLayout {

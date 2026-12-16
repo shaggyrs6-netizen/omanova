@@ -1,5 +1,8 @@
 """Offline checks for desktop preferences. Never use the logged-in user's helper."""
 import json
+import socket
+import shutil
+import sys
 import os
 from pathlib import Path
 import subprocess
@@ -29,7 +32,7 @@ esac
         probe.chmod(0o700)
 
     def helper(self,*args,ok=True):
-        result = subprocess.run([ROOT/'bin/wallpaper',*args],env=self.env,
+        result = subprocess.run([getattr(self,'launcher',ROOT/'bin/wallpaper'),*args],env=self.env,
                                 capture_output=True,text=True,timeout=5)
         self.assertEqual(result.returncode == 0,ok,result.stderr)
         return json.loads(result.stdout)
@@ -41,6 +44,29 @@ esac
         self.assertEqual(d['display'],'primary')
         self.assertEqual(d['outputs'],['DP-1','HDMI-A-1'])
         self.assertFalse(self.config.exists())
+
+    def test_settings_and_turn_off_without_control(self):
+        # Stand in for Wayland and the built renderer without using either
+        # the host compositor or the user's real login entry.
+        (self.home/'python3').symlink_to(sys.executable)
+        self.env['PATH']=str(self.home)
+        with socket.socket(socket.AF_UNIX) as display:
+            display.bind(str(self.home/'test'))
+            for rel in ('bin/wallpaper','startup_options.py'):
+                dest=self.home/rel
+                dest.parent.mkdir(exist_ok=True)
+                shutil.copy2(ROOT/rel,dest)
+            renderer=self.home/'build/omanova-mission-control-preview'
+            renderer.parent.mkdir()
+            renderer.touch(mode=0o700)
+            self.launcher=self.home/'bin/wallpaper'
+            status=self.helper('status')
+            self.assertTrue(status['startupAvailable'] and status['xdgLogin'])
+            self.assertFalse(status['autostart'])
+            self.assertTrue(self.helper('startup','on')['enabled'])
+            self.assertTrue(self.helper('status')['autostart'])
+            self.assertFalse(self.helper('normal')['autostart'])
+            self.assertFalse(self.helper('startup','status')['enabled'])
 
     def test_round_trip_and_legacy_power(self):
         self.config.parent.mkdir()

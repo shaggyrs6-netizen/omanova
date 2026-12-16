@@ -20,11 +20,28 @@ class StartupTests(unittest.TestCase):
   with self.assertRaises(ValueError):startup.change(True)
   self.assertEqual(target.read_text(),'original')
  def test_control_rejection_retains_disabled_entry(self):
-  with patch.object(startup,'control',side_effect=ValueError('Native provider refused')):
+  with patch.object(startup.shutil,'which',return_value='/test/omarchy-control'), patch.object(startup,'control',side_effect=ValueError('Native provider refused')):
    with self.assertRaises(ValueError):startup.change(True)
   self.assertFalse(startup.status()['enabled'])
  def test_modified_exec_is_not_overwritten(self):
   p=startup.entry_path();p.parent.mkdir(parents=True);p.write_text(startup.content().replace(startup.command(),'/another/app'));before=p.read_bytes()
   with self.assertRaises(ValueError):startup.change(True)
   self.assertEqual(p.read_bytes(),before)
+ def test_without_control_recovers_disabled_entry(self):
+  with patch.dict(os.environ,{'PATH':str(self.home)}):
+   p=startup.entry_path();p.parent.mkdir(parents=True);p.write_text(startup.content())
+   self.assertTrue(startup.change(True)['verifiedPreference'])
+   self.assertEqual(p.read_text(),startup.content().replace('Hidden=true','Hidden=false'))
+   self.assertFalse(startup.change(False)['enabled'])
+   self.assertEqual(p.read_text(),startup.content())
+ def test_fallback_preserves_custom_fields(self):
+  with patch.dict(os.environ,{'PATH':str(self.home)}):
+   p=startup.entry_path();p.parent.mkdir(parents=True);p.write_text(startup.content()+'X-Custom=keep\n')
+   before=p.read_bytes()
+   with self.assertRaises(ValueError):startup.change(True)
+   self.assertEqual(p.read_bytes(),before)
+ def test_missing_provider_during_plan_does_not_fall_back(self):
+  with patch.object(startup.shutil,'which',return_value='/test/omarchy-control'), patch.object(startup,'control',side_effect=FileNotFoundError):
+   with self.assertRaisesRegex(ValueError,'omarchy-control'):startup.change(True)
+   self.assertFalse(startup.status()['enabled'])
 if __name__=='__main__':unittest.main()

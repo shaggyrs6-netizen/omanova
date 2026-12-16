@@ -1,5 +1,5 @@
-"""Opt-in XDG login entry. Preference changes go through Omarchy Control."""
-import json,os,subprocess
+"""Opt-in XDG login entry. Prefer Omarchy Control when installed."""
+import json,os,shutil,subprocess,tempfile
 from pathlib import Path
 ENTRY='omanova-mission-control.desktop'
 ROOT=Path(__file__).resolve().parent
@@ -48,17 +48,53 @@ def control(args):
  if result.returncode or not data.get('ok'):raise ValueError('Omarchy Control refused the startup change; existing settings retained')
  return data
 
+def xdg_change(p, enabled, fields):
+ # Older Omarchy installations lack the provider. Only accept the exact
+ # launcher we ship, in either state, including a failed 0.3.0 opt-in.
+ disabled = content()
+ active = disabled.replace('Hidden=true', 'Hidden=false')
+ desired = active if enabled else disabled
+ if fields is None:
+  with p.open('x') as f:
+   f.write(desired)
+  return
+ before = p.read_bytes()
+ if before not in (active.encode(), disabled.encode()):
+  raise ValueError('Custom wallpaper login entry preserved. Check the autostart file.')
+ if before == desired.encode():
+  return
+ with tempfile.NamedTemporaryFile(dir=p.parent, delete=False) as f:
+  tmp = Path(f.name)
+  try:
+   f.write(desired.encode())
+   f.flush()
+   if verify_path(p) != fields or p.read_bytes() != before:
+    raise ValueError('Wallpaper login entry changed. Check its status before retrying.')
+   os.replace(tmp, p)
+  finally:
+   tmp.unlink(missing_ok=True)
+
 def change(enabled):
  p=entry_path();fields=verify_path(p)
  if not enabled and fields is None:return status()
  if fields is None:
   p.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-  with p.open('x') as f:f.write(content())
- action='enable' if enabled else 'disable'
- control(['startup',action,ENTRY,'--dry-run'])
- result=control(['startup',action,ENTRY])
- if not result.get('verified'):raise ValueError('Startup change was not verified; inspect it before retrying')
+ if shutil.which('omarchy-control') is None:
+  try:
+   xdg_change(p, enabled, fields)
+  except OSError as exc:
+   raise ValueError('omarchy-control is unavailable and the wallpaper login entry could not be saved.') from exc
+ else:
+  if fields is None:
+   with p.open('x') as f:f.write(content())
+  action='enable' if enabled else 'disable'
+  try:
+   control(['startup',action,ENTRY,'--dry-run'])
+   result=control(['startup',action,ENTRY])
+  except FileNotFoundError as exc:
+   raise ValueError('omarchy-control disappeared during setup. Check the login setting and retry.') from exc
+  if not result.get('verified'):raise ValueError('Startup change was not verified; inspect before retrying')
  actual=status()
  if actual['enabled']!=enabled:raise ValueError('Startup readback did not match; inspect before retrying')
- # Native provider verifies a preference, not that next-login launch has occurred.
+ # Readback verifies a preference, not that next-login launch has occurred.
  return {**actual,'verifiedPreference':True,'loginLaunchTested':False}

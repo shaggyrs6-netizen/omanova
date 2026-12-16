@@ -103,7 +103,7 @@ def wallpaper_status(receipt):
  running=owned(receipt) and any(row.get('pid')==receipt['pid'] for row in current)
  available=ready_for_wallpaper() and (not current or running)
  return {'running':running,'available':available,'autostart':startup['enabled'],
-         'startupAvailable':available and startup['available'] and bool(shutil.which('omarchy-control')),
+         'startupAvailable':available and startup['available'],
          'message':'A different wallpaper trial is already running.' if current and not running else
                    'Mission Control requires its renderer and an Omarchy Wayland session.' if not available else ''}
 
@@ -129,7 +129,7 @@ if login:
 with (RUN/'control.lock').open('a') as lock:
  fcntl.flock(lock,fcntl.LOCK_EX)
  action='start' if login else sys.argv[1] if len(sys.argv)>1 else 'start';r=read()
- if action=='status':print(json.dumps({**wallpaper_status(r), **power_settings(), "outputs":outputs(), "cinematic":True}));sys.exit(0)
+ if action=='status':print(json.dumps({**wallpaper_status(r), **power_settings(), "outputs":outputs(), "cinematic":True, "xdgLogin":True}));sys.exit(0)
  if action=='power':
   try:
    if len(sys.argv) != 4:raise ValueError("Expected a wallpaper setting and frame rate.")

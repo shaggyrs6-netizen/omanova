@@ -264,10 +264,11 @@ starts and stops the current wallpaper. `bin/wallpaper stop` only stops now.
 On the first explicit opt-in a new managed user entry is created at
 `$XDG_CONFIG_HOME/autostart/omanova-mission-control.desktop` (normally
 `~/.config/autostart/…`). It starts this checkout's `bin/wallpaper login` only in
-Hyprland. It is created disabled, then enabled through the installed
-`omarchy-control startup enable` planned/verified writer. Disabling uses that
-same native writer and keeps the entry disabled; no deletion or replacement of
-custom entries. Linked/unowned/changed entries are refused. No Hyprland config,
+Hyprland. When installed, `omarchy-control` plans and verifies login changes.
+If that command is absent, OMANOVA toggles the Hidden flag in its own
+standard XDG entry and reads the result back. A refusal or error from the
+installed command stops the change. Disabling leaves the entry disabled.
+Linked/unowned/changed entries are refused. No Hyprland config,
 wallpaper choice, OMANOVA worker unit, system service or package is changed.
 Native preference verification does not prove a future login has launched it.
 

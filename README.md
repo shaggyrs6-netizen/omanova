@@ -22,7 +22,7 @@ Optional spoken directions are off by default and require local `flite` and `pw-
 
 Run `mission-control/bin/desktop-preview` for an offline sample in its own window. Press 1, 2 or 3 to switch designs and Escape to close. [Controls, artwork and data limits](mission-control/LIVING-DESKTOP.md)
 
-**Upgrading from 0.2.1?** Restore your normal desktop for this session, upgrade the app and then choose **Update Mission Control** in Settings. The separate renderer needs its own update.
+**Upgrading from 0.2.1 or 0.3.0?** Restore your normal desktop for this session, upgrade the app and then choose **Update Mission Control** in Settings. The separate renderer needs its own update. Version 0.3.1 supports wallpaper login on systems without `omarchy-control`. If 0.3.0 left a disabled entry, turn on **Start at login** again after updating Mission Control.
 
 Open **Settings → Mission Control wallpaper**. **Set up Mission
 Control** builds the optional component for your user. Then choose **Turn
