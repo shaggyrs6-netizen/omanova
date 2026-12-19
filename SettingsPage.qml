@@ -533,7 +533,7 @@ ColumnLayout {
                         Heading {text:qsTr("Downloads")}
                         Action {text:qsTr("Refresh now");onClicked:page.sky.run(["refresh"])}
                     }
-                    Copy {text:qsTr("Choose which sources can fetch new data.");color:App.Palette.muted}
+                    Copy {text:qsTr("Times are local to this PC. Refresh now checks due downloads and respects provider limits.");color:App.Palette.muted}
                     Copy {
                         visible: page.orbitalPause?.paused === true
                         text: visible ? qsTr("CelesTrak paused · %1 · %2").arg(page.orbitalPause.error).arg(page.orbitalPause.source) : ""
@@ -545,7 +545,7 @@ ColumnLayout {
                         text: page.orbitalCooldown ?
                             qsTr("Cooldown until %1. Cached passes remain available to inspect.").arg(
                                 Qt.formatDateTime(new Date(page.orbitalResumeTime), "ddd d MMM · HH:mm:ss")) :
-                            qsTr("Check the service or request before resuming. Cached passes remain available to inspect.")
+                            qsTr("Check the provider, then resume manually. Cached passes remain available to inspect.")
                         color: App.Palette.muted
                     }
                     Flow {
@@ -583,8 +583,11 @@ ColumnLayout {
                                     Copy {text:sourceRow.modelData.label;font.bold:true;font.pixelSize:17}
                                     Copy {text:sourceRow.modelData.detail;color:App.Palette.muted}
                                     Copy {
-                                        visible:sourceRow.modelData.key==="weather" && !!page.preferences.weather && !page.preferences.online
-                                        text:qsTr("Opted in · downloads paused");color:App.Palette.warning
+                                        readonly property var health: sourceRow.modelData.key==="online" ? page.sky.orbitHealth :
+                                            sourceRow.modelData.key==="weather" ? page.sky.weatherHealth : null
+                                        visible: !!health
+                                        text: health?.text ?? ""
+                                        color: health?.warning ? App.Palette.warning : App.Palette.muted
                                     }
                                 }
                                 App.StateSwitch {

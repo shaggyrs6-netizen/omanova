@@ -423,11 +423,29 @@ selecting or saving another place. Times display in the desktop's system zone.
 Orbital downloads and weather both start off. Enabling orbital downloads
 permits one CelesTrak station-group request every two hours. It sends no
 observer coordinates. Non-200 responses pause the adapter. Investigate first,
-then use the worker's `resume-orbits` command to resume. Enabling weather also
+then use **Settings → Downloads → Resume orbital updates** or the worker's
+`resume-orbits` command once the cooldown clears. A 5xx response requires at
+least 15 minutes. A longer Retry-After takes precedence. Enabling weather also
 requires network refresh and sends the active location rounded to two decimal
 places to Open-Meteo. It uses hourly data around the actual viewing interval
 and marks expired or incomplete coverage uncertain. The free hosted forecast
 API is for non-commercial use. The feeds require no account or API key.
+
+### When a download fails
+
+Open **Settings → Downloads** to see the last successful download, error
+category and next scheduled attempt in your PC's time zone. **Refresh now**
+checks due sources and recalculates the snapshot. It cannot bypass a
+cooldown. The compact Conditions panel and bar tooltip also flag problems.
+
+If the network is still starting, failed DNS lookups and connections that
+could not be established retry after 1, 5, 15, 30 and 60 minutes, then
+return to the normal interval. Temporary weather outages and timeouts use
+the same schedule, subject to Retry-After. Trip forecasts are checked when
+the destination is requested. Orbital timeouts keep the normal interval
+because the provider may already have received the request. A non-200
+CelesTrak response pauses all its downloads until manual review and Resume.
+Failed downloads never extend the age of cached observations or forecasts.
 
 Orbit geometry is provisional. The initial visibility heuristic uses a 10°
 elevation floor and a Sun altitude of −6° or lower. Uncertain weather can

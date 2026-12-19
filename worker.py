@@ -2,6 +2,9 @@
 import argparse
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
+import errno
+import socket
+from http.client import IncompleteRead
 import fcntl
 import json
 from math import ceil, isfinite
@@ -154,7 +157,34 @@ def retry_after(headers, now):
     return timedelta(0)
 
 
-def update_source(cache, now, period, fetch, validate, *, stop_on_http=False):
+def failure_detail(exc):
+    """Return safe diagnostics without request URLs, coordinates or server text."""
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, socket.gaierror):
+        return "Network name lookup failed", True
+    if isinstance(reason, OSError) and reason.errno in {
+            errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ECONNREFUSED, errno.ENETDOWN}:
+        return "Network connection unavailable", True
+    if isinstance(reason, TimeoutError):
+        return "Connection timed out", False
+    if isinstance(reason, ssl.SSLError):
+        return "Secure connection failed", False
+    if isinstance(reason, (OSError, IncompleteRead)):
+        return "Download interrupted", False
+    return "Response failed validation", False
+
+
+def retry_delay(cache, normal):
+    # Only reached after a transient failure. Persist across worker restarts.
+    steps = (1, 5, 15, 30, 60)
+    count = cache.get("retryCount", 0)
+    if type(count) is not int or count < 0:
+        count = 0
+    cache["retryCount"] = min(count + 1, len(steps))
+    return min(normal, timedelta(minutes=steps[count])) if count < len(steps) else normal
+
+
+def update_source(cache, now, period, fetch, validate, *, stop_on_http=False, recovery=None):
     if cache.get("blocked"):
         return
     try:
@@ -171,10 +201,18 @@ def update_source(cache, now, period, fetch, validate, *, stop_on_http=False):
         if stop_on_http:
             cache["blocked"] = True
             return
+        if recovery == "weather" and exc.code in (408, 500, 502, 503, 504):
+            period = retry_delay(cache, period)
         period = max(period, retry_after(exc.headers, now))
-    except (OSError, ValueError, TypeError, KeyError, OverflowError):
-        cache["error"] = "Source unavailable or response invalid"
+    except (OSError, IncompleteRead, ValueError, TypeError, KeyError, OverflowError) as exc:
+        cache["error"], before_connection = failure_detail(exc)
+        # A timeout after connecting may already have consumed an orbital request.
+        if ((recovery == "orbit" and before_connection) or
+                (recovery == "weather" and isinstance(exc, (OSError, IncompleteRead))
+                 and not isinstance(getattr(exc, "reason", exc), ssl.SSLError))):
+            period = retry_delay(cache, period)
     else:
+        cache.pop("retryCount", None)
         cache.update(data=data, fetched=iso(now), error="")
     cache["next"] = iso(now + period)
 
@@ -229,7 +267,7 @@ def orbital_feed(state, cache, now, fetch, validate, source):
                 return
             cache.pop("blocked", None)
             cache.pop("next", None)
-        update_source(cache, now, timedelta(hours=2), checked_fetch, validate)
+        update_source(cache, now, timedelta(hours=2), checked_fetch, validate, recovery="orbit")
 
 
 def resume_orbit_downloads(state, now):
@@ -277,7 +315,7 @@ def build_snapshot(state, fixture=False):
                                "timezone": "GMT", "forecast_days": 5})
             before = weather.copy()
             update_source(weather, now, timedelta(hours=3), lambda: get_json(f"{FORECAST_URL}?{query}"),
-                          weather_hours)
+                          weather_hours, recovery="weather")
             if weather != before:
                 write(weather_path, weather)
         if weather.get("data"):
@@ -309,6 +347,9 @@ def build_snapshot(state, fixture=False):
                 "runtime": runtime_identity(),
                 "place": place, "settings": settings, "orbit_fetched": orbit.get("fetched"),
                 "orbitalPause": pause if pause.get("paused") else None,
+                "orbit_error": orbit.get("error", "") if settings["online"] else "",
+                "orbit_next": orbit.get("next") if not pause.get("paused") else None,
+                "weather_next": weather.get("next") if settings["weather"] else None,
                 "weather_fetched": weather.get("fetched") if hours else None,
                 "weather_error": weather.get("error", "") if settings["weather"] else "",
                 "events": events, "candidates": opportunities(events, now)}
@@ -398,12 +439,21 @@ def check_station_alerts(state, snapshot, now, notify=deliver):
 
 def watch(state, fixture):
     retry_delay = 15
+    previous_feeds = None
     while True:
         try:
             with lock(state):
                 snapshot = build_snapshot(state, fixture)
                 if not fixture:
                     check_observing_alerts(state, snapshot, datetime.now(UTC))
+            feeds = (snapshot.get("orbit_error"), snapshot.get("weather_error"))
+            if feeds != previous_feeds:
+                for index, name in enumerate(("orbit", "weather")):
+                    if feeds[index] and (not previous_feeds or feeds[index] != previous_feeds[index]):
+                        print(f"{name}: {feeds[index]} · next: {snapshot.get(name + '_next') or 'manual'}", flush=True)
+                    elif previous_feeds and previous_feeds[index] and not feeds[index]:
+                        print(f"{name}: error cleared", flush=True)
+                previous_feeds = feeds
             schedule_planner(state, fixture)
             print(snapshot["status"], flush=True)
         except (OSError, ValueError) as exc:

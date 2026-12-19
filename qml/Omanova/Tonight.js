@@ -161,3 +161,29 @@ function briefTiming(brief, strip, now) {
     if (brief.end && Date.parse(brief.start)<=now) return "Ongoing until "+stamp(brief.end,current);
     return brief.window+" "+stamp(brief.start,current)+(brief.end ? " – "+stamp(brief.end,start) : "");
 }
+
+// Fetch age is separate from the age of each station's orbital elements.
+function downloadStatus(data, now, stale, weather, format) {
+    const prefs = data?.settings || {};
+    const info = (text, warning=false) => ({text, warning});
+    if (!data) return info("Waiting for worker data");
+    if (data.demo) return info("Sample data · downloads off");
+    if (weather && !prefs.weather) return info("Weather off");
+    if (!prefs.online) return info("Downloads off");
+    if (!data.place) return info("Set an observing location");
+    const key = weather ? "weather" : "orbit";
+    const fetched = Date.parse(data[key+"_fetched"]);
+    const next = Date.parse(data[key+"_next"]);
+    const age = now - fetched;
+    const expired = weather && age >= 6*3600000;
+    const invalid = !Number.isFinite(age) || age < 0;
+    let text = invalid ? "No usable download time" : "Downloaded " + format(fetched);
+    if (expired) text += " · forecast expired";
+    if (stale) return info(text+" · check worker",true);
+    if (!weather && data.orbitalPause?.paused) return info(text+" · manual resume required",true);
+    const error = data[key+"_error"];
+    if (error) text += " · "+error;
+    if (Number.isFinite(next))
+        text += next <= now ? " · update due" : (error ? " · retry after " : " · next check after ")+format(next);
+    return info(text, invalid || expired || !!error);
+}

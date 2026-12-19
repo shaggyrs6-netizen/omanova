@@ -112,6 +112,13 @@ QtObject {
     property string runtimeHelp: ""
     property string pendingInput: ""
 
+    function feedStatus(weather) {
+        return Tonight.downloadStatus(data, now, snapshotStale, weather,
+            stamp => Qt.formatDateTime(new Date(stamp), "ddd HH:mm"))
+    }
+    readonly property var orbitHealth: feedStatus(false)
+    readonly property var weatherHealth: feedStatus(true)
+
     function supports(command) {
         return root.runtimeHelp.split(/[\s,{}]+/).includes(command)
     }

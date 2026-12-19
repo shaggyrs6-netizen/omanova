@@ -11,7 +11,10 @@ Ui.BarWidget {
     readonly property var iss: skyState.nextIss
     readonly property var opportunity: iss ? null : skyState.nextOpportunity
     readonly property var stationCandidate: iss?.event || skyState.featured
-    readonly property string pauseDetail: skyState.data?.orbitalPause?.paused ? " · Orbital refresh paused · Resume in Settings" : ""
+    readonly property string pauseDetail: (skyState.data?.orbitalPause?.paused && skyState.data?.settings?.online
+        ? " · Orbital refresh paused · Resume in Settings → Downloads"
+        : skyState.orbitHealth.warning ? " · Orbits: " + skyState.orbitHealth.text : "")
+        + (skyState.weatherHealth.warning ? " · Weather: " + skyState.weatherHealth.text : "")
     readonly property bool stationWanted: !skyState.data?.settings?.observing || skyState.data.settings.observing.interests.includes("station")
     readonly property var station: iss ? iss.event : stationWanted && (skyState.bestWindow(stationCandidate)?.peak?.el || 0) >= (skyState.data?.settings?.observing?.minimum_elevation ?? 10) ? stationCandidate : null
     readonly property var viewing: station ? (iss?.window || skyState.bestWindow(station)) : null

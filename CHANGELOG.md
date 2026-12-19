@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — Download recovery (local trial)
+
+- Retry network lookup and connection failures after startup without waiting the usual two or three hours. A successful download returns the provider to its usual schedule.
+- Retry temporary weather service failures with increasing delays. Retain the last valid download and respect Retry-After. Forecasts still expire after six hours.
+- Show the last download, next scheduled check or retry and error category in Settings → Downloads and the compact Conditions panel. The bar tooltip flags interrupted feeds.
+- Keep CelesTrak HTTP errors on manual Resume. Log changes in download status without logging request URLs.
+
 ## 0.3.1 — Wallpaper login compatibility
 
 - Fix [#6](https://github.com/shaggyrs6-netizen/omanova/issues/6), reported by @joelohrdev on Omarchy 4.6.1. Start at login and Turn wallpaper off now work without `omarchy-control` using the managed XDG entry. Installed Omarchy Control still handles changes when available.

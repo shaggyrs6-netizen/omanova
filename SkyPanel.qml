@@ -239,12 +239,10 @@ Item {
                     Copy { text: root.sky.snapshotStale ? "Data stale · Refresh or check the worker."
                         : root.staleOrbit ? "Orbital elements are too old for a viewing recommendation."
                         : root.window ? root.window.conditions.reason : "Select a pass with a potential viewing window." }
-                    Copy { text: root.sky.data && root.sky.data.weather_fetched
-                        ? "Forecast retrieved " + root.local(root.sky.data.weather_fetched) : "Forecast unavailable" }
-                    Copy {
-                        visible: text.length > 0
-                        text: root.sky.data && root.sky.data.weather_error ? "Weather refresh · " + root.sky.data.weather_error : ""
-                    }
+                    Copy { text: "Stations · " + root.sky.orbitHealth.text
+                        color: root.sky.orbitHealth.warning ? App.Palette.warning : App.Palette.muted }
+                    Copy { text: "Weather · " + root.sky.weatherHealth.text
+                        color: root.sky.weatherHealth.warning ? App.Palette.warning : App.Palette.muted }
                     Repeater {
                         model: root.window ? root.window.conditions.hours : []
                         delegate: Copy {

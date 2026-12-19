@@ -95,7 +95,7 @@ def weather_for(place,start,end,state,enabled,now,fetch=get_json):
     if not isinstance(cache,dict):cache={}
     lat,lon=key.split(',')
     query=urlencode({'latitude':lat,'longitude':lon,'hourly':','.join(FIELDS),'timezone':'GMT','forecast_days':7})
-    update_source(cache,now,timedelta(hours=3),lambda:fetch(FORECAST_URL+'?'+query),weather_hours)
+    update_source(cache,now,timedelta(hours=3),lambda:fetch(FORECAST_URL+'?'+query),weather_hours,recovery='weather')
     write(path,cache)
     try:hours=weather_hours(cache.get('data',{}))
     except (ValueError,KeyError,TypeError):hours={}
