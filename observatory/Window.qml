@@ -8,6 +8,7 @@ import "./follow" as FollowPages
 import "./equipment" as EquipmentPages
 import "./calendar" as CalendarPages
 import "./offline" as OfflinePages
+import "./imaging" as Imaging
 import "./my_night" as MyNightPages
 import "./field" as FinderPages
 import "./final_sky" as FinalSkyPages
@@ -34,6 +35,7 @@ ShellRoot {
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
+    readonly property bool imagingTrial: settingsTrial && !!Quickshell.env("OMANOVA_IMAGING_PREVIEW")
     property bool compactOpen: false
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
 
@@ -63,10 +65,10 @@ ShellRoot {
 
     FloatingWindow {
         id: window
-        title: shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
+        title: shell.imagingTrial ? "OMANOVA · Imaging Studio 0.4.0 preview" : shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
         color: (ui.pageId === "overview" || ui.pageId === "orbit") && !App.Palette.themed ? "#060e19" : App.Palette.background
-        implicitWidth: 1100
-        implicitHeight: 760
+        implicitWidth: shell.imagingTrial ? 1450 : 1100
+        implicitHeight: shell.imagingTrial ? 910 : 760
         minimumSize: Qt.size(360, 400)
         onVisibleChanged: if (!visible) Qt.quit()
         Shortcut {
@@ -140,7 +142,8 @@ ShellRoot {
             readonly property bool extendedPages: !sky.fixture || shell.settingsTrial
             readonly property var tabs: Navigation.available(extendedPages).sort((a,b) => a.legacy-b.legacy).map(p => p.label)
             property bool panorama: false
-            property string pageId: shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
+            readonly property bool imagingEnabled: shell.imagingTrial
+            property string pageId: shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
@@ -152,7 +155,7 @@ ShellRoot {
             readonly property var remaining: sectionPages.filter(p=>!shortcuts.includes(p.id))
             readonly property bool missions: ["following","trains","plumes"].includes(pageId)
             readonly property bool showingPlanets: pageId === "planets"
-            readonly property bool ownScroll: ["planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
+            readonly property bool ownScroll: ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
             function windowMatchesNight(window) {
                 return nightModel.current && nightModel.source === "active" && !!window &&
@@ -197,7 +200,7 @@ ShellRoot {
                 return value === null ? "Unavailable" : value + suffix
             }
             function navigate(id) {
-                if (!Navigation.available(extendedPages).some(p => p.id === id)) return false
+                if (!(id==="imaging" && imagingEnabled) && !Navigation.available(extendedPages).some(p => p.id === id)) return false
                 if (extraPages.visible) extraPages.close()
                 nightPicker.editing = false
                 panorama = false
@@ -374,7 +377,7 @@ ShellRoot {
                     Copy {
                         id: missionTitle
                         Accessible.role:Accessible.Heading
-                        text: ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
@@ -393,6 +396,11 @@ ShellRoot {
                         elide: Text.ElideRight
                     }
                     Item { Layout.fillWidth:true }
+                    Copy {
+                        visible:ui.pageId==="imaging" && ui.width>765
+                        text:"Nashville demo    ·    Sat 19 Dec    ·    19:30 CST"
+                        color:ui.muted; font.pixelSize:15
+                    }
                     Copy {
                         visible:ui.astronomy && ui.width>=700
                         text:sky.fixture ? "Nashville sample   ·   Local times" : "Active site   ·   Desktop time"
@@ -426,7 +434,7 @@ ShellRoot {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 22; Layout.rightMargin: Layout.leftMargin
-                    visible: ui.pageId !== "overview"
+                    visible: ui.pageId !== "overview" && ui.pageId !== "imaging"
                     readonly property bool useMenu: width < threshold && ui.sectionPages.length>1
                     readonly property int threshold:ui.astronomy || ui.sectionId==="plan" ? 790 : ui.sectionId==="settings" || ui.sectionId==="tonight" ? 420 : 710
                     id: sectionBar
@@ -513,6 +521,14 @@ ShellRoot {
                             }
                         }
                     }
+                }
+                Loader {
+                    id: imagingLoader
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: ui.pageId==="imaging"
+                    active: shell.imagingTrial && (visible || !!item)
+                    sourceComponent: Component { Imaging.Studio {} }
                 }
                 NightSelection {
                     id: nightPicker

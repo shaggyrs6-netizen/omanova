@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Self-contained sample state. Keep the desktop socket for this window only.
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+umask 077
+export OMANOVA_IMAGING_PREVIEW="$PWD/.preview/studio"
+export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+export HOME="$OMANOVA_IMAGING_PREVIEW/home"
+export XDG_DATA_HOME="$HOME/data" XDG_STATE_HOME="$HOME/state" XDG_CACHE_HOME="$HOME/cache" XDG_CONFIG_HOME="$HOME/config"
+mkdir -p "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+.venv/bin/python observatory/imaging/sample.py "$OMANOVA_IMAGING_PREVIEW/night.json"
+exec ./preview-settings "$@"
