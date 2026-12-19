@@ -61,3 +61,9 @@ function candidates(rows,mode,query,t,limit){
 function reminder(row,from,to){
     return row && !row.other && !row.demo && bright(row,3,null) && from<row.start-900 && to>=row.start-900 && to<row.start
 }
+
+// Live reminders use UTC wall time only. Never backfill a missed alarm after sleep.
+function liveDue(armed,now,last,row){
+    const due=armed.at-900000
+    return last<due && now>=due && now-due<30000 && armed.id===row.id && bright(row,3,null)
+}

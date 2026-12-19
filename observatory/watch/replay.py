@@ -57,15 +57,16 @@ def weather(sec):
     return [12,9,17,47,61,None,20,14,8,9,12,43,20,7,7][int(sec)//3600]
 
 
-def build(rows, start=START, site=SITE, manual=TREES, terrain=None, forecast=weather):
+def build(rows, start=START, site=SITE, manual=TREES, terrain=None, forecast=weather,
+          duration=DURATION, now=None):
     ts = load.timescale(builtin=True)
     eph = load_file(str(ROOT/'assets/de440s.bsp'))
-    loc = wgs84.latlon(site["lat"],site["lon"])
-    offsets = np.arange(0,DURATION+1,STEP)
+    loc = wgs84.latlon(site["lat"],site["lon"],elevation_m=site.get("elevation",0)+site.get("observingHeight",0))
+    offsets = np.arange(0,duration+1,STEP)
     t = ts.from_datetime(start)+offsets/86400
     solar = (eph['sun']-eph['earth']).at(t)
     dark = (eph["sun"]-(eph["earth"]+loc)).at(t).altaz()[0].degrees <= -6
-    track_t = ts.from_datetime(start)+np.arange(-3000,DURATION+3001,60)/86400
+    track_t = ts.from_datetime(start)+np.arange(-3000,duration+3001,60)/86400
     objects, passes = [], []
     for row in rows:
         number=row['NORAD_CAT_ID']
@@ -75,7 +76,7 @@ def build(rows, start=START, site=SITE, manual=TREES, terrain=None, forecast=wea
             continue
         epoch=utc(row['EPOCH'])
         age=(start-epoch).total_seconds()
-        if not -21600 <= age <= 72*3600-DURATION-3000:
+        if not -21600 <= ((now or start)-epoch).total_seconds() <= 72*3600 or age+duration+3000>72*3600:
             continue
         name, kind, base=classify(row)
         sat=EarthSatellite.from_omm(ts,row)
@@ -102,7 +103,7 @@ def build(rows, start=START, site=SITE, manual=TREES, terrain=None, forecast=wea
             passes.append(dict(id=number,name=name,kind=kind,start=lo*STEP,end=hi*STEP,peak=(lo+peak)*STEP,
                                points=points,mag=points[peak][2],cloud=points[peak][4],high=points[peak][1]))
     eph.close()
-    return dict(site=site,objects=objects,passes=sorted(passes,key=lambda p:p['start']),count=len(rows),duration=DURATION)
+    return dict(site=dict(lat=site["lat"],lon=site["lon"]),objects=objects,passes=sorted(passes,key=lambda p:p["start"]),count=len(rows),duration=duration)
 
 
 if __name__=='__main__':

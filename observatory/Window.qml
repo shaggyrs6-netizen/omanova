@@ -37,6 +37,7 @@ ShellRoot {
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
     readonly property bool watchTrial: settingsTrial && !!Quickshell.env("OMANOVA_WATCH_REPLAY")
+    readonly property bool watchEnabled: watchTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_WATCH_LIVE"))
     readonly property bool imagingTrial: settingsTrial && !!Quickshell.env("OMANOVA_IMAGING_PREVIEW")
     property bool compactOpen: false
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
@@ -157,7 +158,7 @@ ShellRoot {
             readonly property var remaining: sectionPages.filter(p=>!shortcuts.includes(p.id))
             readonly property bool missions: ["following","trains","plumes"].includes(pageId)
             readonly property bool showingPlanets: pageId === "planets"
-            readonly property bool ownScroll: (shell.watchTrial && pageId==="watchlist") || ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
+            readonly property bool ownScroll: (shell.watchEnabled && pageId==="watchlist") || ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
             function windowMatchesNight(window) {
                 return nightModel.current && nightModel.source === "active" && !!window &&
@@ -379,7 +380,7 @@ ShellRoot {
                     Copy {
                         id: missionTitle
                         Accessible.role:Accessible.Heading
-                        text: shell.watchTrial && ui.pageId==="watchlist" ? "Orbital Watch" : ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: shell.watchEnabled && ui.pageId==="watchlist" ? "Orbital Watch" : ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
@@ -409,7 +410,7 @@ ShellRoot {
                         font.pixelSize:14; color:ui.muted
                     }
                     App.ActionButton {
-                        visible: (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial))
+                        visible: (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial) || (shell.watchEnabled && !shell.watchTrial && ui.pageId==="watchlist"))
                         Layout.maximumWidth: Math.min(330,ui.width*0.34)
                         text: ui.width < 640 ? "Night ▾" : nightModel.current ?
                             (sky.fixture && nightModel.source === "active" ? sky.data?.place?.name : nightModel.dataSet.placeName)
@@ -420,7 +421,7 @@ ShellRoot {
                         background: Rectangle { radius: 6; color: parent.hovered ? App.Palette.hover : "transparent"; border.color: parent.visualFocus ? ui.accent : "transparent" }
                     }
                     Copy {
-                        visible: ui.width > 810 && nightModel.current && (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial))
+                        visible: ui.width > 810 && nightModel.current && (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial) || (shell.watchEnabled && !shell.watchTrial && ui.pageId==="watchlist"))
                         text: nightModel.current ? nightModel.currentTime : ""
                         font.family: "monospace"; font.pixelSize: 15
                     }
@@ -450,7 +451,7 @@ ShellRoot {
                             model: ui.shortcuts.length>1 ? ui.shortcuts : []
                             App.MissionAction {
                                 required property string modelData
-                                text: shell.watchTrial && modelData==="watchlist" ? "Orbital Watch" : Navigation.shortLabel(modelData)
+                                text: shell.watchEnabled && modelData==="watchlist" ? "Orbital Watch" : Navigation.shortLabel(modelData)
                                 selected: ui.pageId===modelData
                                 onClicked: { ui.navigate(modelData); if (modelData==="trips" && tripsLoader.item) tripsLoader.item.tab=0 }
                             }
@@ -485,7 +486,7 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 100
                         implicitHeight: 42
-                        model: shell.watchTrial ? ui.sectionPages.map(p=>p.id==="watchlist"?Object.assign({},p,{label:"Orbital Watch"}):p) : ui.sectionPages
+                        model: shell.watchEnabled ? ui.sectionPages.map(p=>p.id==="watchlist"?Object.assign({},p,{label:"Orbital Watch"}):p) : ui.sectionPages
                         textRole: "label"
                         currentIndex: ui.sectionPages.findIndex(p => p.id === ui.pageId)
                         Accessible.name: "Page in current section"
@@ -537,7 +538,7 @@ ShellRoot {
                     id: watchLoader
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: shell.watchTrial && ui.pageId==="watchlist"
+                    visible: shell.watchEnabled && ui.pageId==="watchlist"
                     active: visible || !!item
                     sourceComponent: Component {
                         ScrollView {
@@ -546,6 +547,7 @@ ShellRoot {
                             contentWidth: availableWidth
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             Watch.WatchPage {
+                                live: !shell.watchTrial; skyModel: sky; context: nightModel
                                 width: watchScroll.availableWidth
                                 height: Math.max(watchScroll.availableHeight,width<820?625:530)
                             }
@@ -1069,6 +1071,13 @@ ShellRoot {
                 return JSON.stringify({ fixture: page?.catalog?.fixture, recent: page?.catalog?.recentAvailable,
                     batches: page?.catalog?.batches.map(item => ({ name: item.name, members: item.members,
                         windows: page.activeWindows(item).length })) })
+            }
+            function orbitalWatch(): string {
+                const w=watchLoader.item?.contentChildren[0]
+                return JSON.stringify({ready:!!w?.dataSet,live:w?.live,objects:w?.objects.length,
+                    passes:w?.all.length,alerts:w?.alerts.length,desktop:w?.desktopAlerts,
+                    weather:!!w?.dataSet?.weatherFetched,night:w?.dataSet?.date,
+                    horizon:w?.dataSet?.horizon,mode:w?.clockLabel})
             }
             function watchlist(): string {
                 ui.changeScreen(11)

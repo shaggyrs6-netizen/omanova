@@ -36,3 +36,11 @@ test('catalogue-only objects have ground tracks without a pass or an alert',()=>
  assert.ok(!w.reminder(unlit,0,3000))
  assert.equal(w.candidates([unlit],4,'ISS',0,3).length,0)
 })
+test('live reminders follow UTC only and cannot backfill after sleep',()=>{
+ const a={id:row.id,at:1800000}
+ assert.ok(w.liveDue(a,900300,899300,row))
+ assert.ok(!w.liveDue(a,960000,899000,row))
+ assert.ok(!w.liveDue(a,900300,900000,row))
+ assert.ok(!w.liveDue(a,900300,899300,{...row,cloud:99}))
+ assert.ok(!w.liveDue(a,900300,899300,{...row,id:999}))
+})

@@ -23,3 +23,11 @@ The magnitude model uses illustrative per-class or per-object baselines at 1,000
 For a future live version, connect the authorised provider cache, per-site forecasts and horizon, verify brightness references outdoors and check actual mission status before labelling an approach. The preview does not touch that data.
 
 To refresh the desktop shader after a source change, run Qt's qsb with `--qt6 --qsbversion 64 -o observatory/watch/earth.frag.qsb mission-control/src/earth.frag`.
+
+## Local 0.5.0 live trial
+
+In the installed Observatory, open Orbit → Orbital Watch. Night & location follows the shared Observatory selection. **Plan** shows the selected pass or slider time. **Now** follows the actual clock when the selected night includes it. The previous observing night can still be active before dawn. Next night advances the shared selection. Saved lists objects from the existing watchlist with usable elements.
+
+The live view uses current station elements, the visual catalogue and additional per-ID caches for BlueWalker 3 and custom objects. It respects the existing orbital opt-in and provider pauses. It does not read demonstration orbits, weather or trees. Enabled terrain, manual obstructions and observing height follow the selected site. Only matching, unexpired forecast hours supply cloud data.
+
+New reminders start off. Arm a bright pass at least 15 minutes ahead and keep Observatory open on that night and location. Time scrubbing cannot send live alerts. About offers optional desktop delivery for this session. These reminders do not change existing worker alert preferences. The Mission Control button opens a window and leaves the installed wallpaper alone. Brightness remains illustrative and the rendezvous rehearsal remains simulated.

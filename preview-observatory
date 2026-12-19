@@ -54,6 +54,7 @@ fi
 # keeps its own Quickshell IPC, theme simulation and cache paths.
 export OMANOVA_WALLPAPER_HELPER="" OMANOVA_WALLPAPER_RUNTIME="" OMANOVA_WALLPAPER_CONFIG="" OMANOVA_WALLPAPER_SETUP="" OMANOVA_WALLPAPER_READY=0
 if [[ $fixture == 0 ]]; then
+    export OMANOVA_WATCH_LIVE=1
     export OMANOVA_IMAGING_STATE="${XDG_DATA_HOME:-$HOME/.local/share}/omanova-imaging"
     export OMANOVA_IMAGING_AUDIO="$XDG_RUNTIME_DIR" OMANOVA_PHOTO_FOLDER="$HOME/Pictures"
     if [[ -L "$OMANOVA_IMAGING_STATE" ]]; then
