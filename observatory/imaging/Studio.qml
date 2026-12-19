@@ -13,9 +13,25 @@ Item {
     readonly property string dir: Quickshell.env("OMANOVA_IMAGING_PREVIEW")
     readonly property string runtime: Quickshell.env("OMASKY_RUNTIME")
     property var nightData: null
+    property alias book:ledger
+    readonly property var allKits: (nightData?.cameras??[]).concat(ledger.kits)
+    StudioBook { id:ledger;studio:studioRoot }
+    onCameraChanged:if(target && kit)ledger.preset(ledger.shot?.mode??0,ledger.shot?.mount??0)
+    onTargetIndexChanged:if(target && kit)ledger.preset(0,ledger.shot?.mount??0)
+    function selectModeTab(index) {
+        if(index===4)openField()
+        else {
+            if(index===3 && tab<3 && ledger.shot.mode!==0)ledger.preset(0,0)
+            tab=index
+        }
+    }
+    function openField() {
+        if(!ledger.pending){if(tab<3 && ledger.shot.mode)ledger.preset(0,0);ledger.prepare(null)}
+        else tab=4
+    }
     property int targetIndex: 0
     property int camera: 0
-    property int tab: 0
+    property int tab: 3
     property int angle: 15
     property bool grid: true
     property bool outline: false
@@ -25,7 +41,7 @@ Item {
     property string notice: ""
     property string payload
     readonly property var target: nightData?.targets[targetIndex] ?? null
-    readonly property var kit: nightData?.cameras[camera] ?? null
+    readonly property var kit: allKits[camera] ?? null
     readonly property var field: kit?Optics.cameraField(kit.w,kit.h,kit.f):null
     readonly property var suggested: target?Plan.best(target.samples):null
     readonly property var info: target?Plan.describe(target.samples,start,end):null
@@ -47,6 +63,7 @@ Item {
     }
     function save(kind){
         if(writer.running)return
+        if(kind==="session"){if(book.shot.mode!==0)book.preset(0,book.shot.mount);book.queue()}
         payload=JSON.stringify({kind,target:target.id,camera,angle,grid,outline,survey,start,end,
             kit:kit.name,frame:field,date:"2026-12-19",site:"Nashville demo",timezone:"America/Chicago",
             interval:times,minutes:(end-start)*5,sample:true})
@@ -56,7 +73,7 @@ Item {
         try {
             const obj=JSON.parse(saved)
             const i=nightData.targets.findIndex(t=>t.id===obj.target)
-            if(i<0 || !nightData.cameras[obj.camera] || !(obj.start>=0 && obj.end<=72 && obj.start<obj.end)
+            if(i<0 || !allKits[obj.camera] || !(obj.start>=0 && obj.end<=72 && obj.start<obj.end)
                 || !Number.isInteger(obj.angle) || Math.abs(obj.angle)>180) throw Error()
             chooseTarget(i);camera=obj.camera;angle=obj.angle;grid=!!obj.grid;outline=!!obj.outline;survey=!!obj.survey
             if(obj.kind==="session"){start=obj.start;end=obj.end}
@@ -68,7 +85,7 @@ Item {
     onNoticeChanged:if(notice)timer.restart()
     FileView {
         path:studio.dir+"/night.json"
-        onLoaded:{studio.nightData=JSON.parse(text());studio.resetWindow()}
+        onLoaded:{studio.nightData=JSON.parse(text());studio.resetWindow();ledger.preset(0,0)}
     }
     FileView { id:frameFile;path:studio.dir+"/frame.json";printErrors:false;watchChanges:true;onFileChanged:reload() }
     FileView { id:sessionFile;path:studio.dir+"/session.json";printErrors:false;watchChanges:true;onFileChanged:reload() }
@@ -128,26 +145,33 @@ Item {
         RowLayout {
             Layout.fillWidth:true;spacing:7
             Repeater {
-                model:["Overview","Framing","Night Planner"]
+                model:["Overview","Framing","Night Planner","Exposure","Field Mode","My Sessions"]
                 App.MissionAction {
                     required property int index
                     required property string modelData
-                    text:modelData;selected:studio.tab===index
+                    text:modelData+(index===4 && ledger.running?"  ●":"");selected:studio.tab===index
+                    visible:studio.width>=745
                     leftPadding:studio.width<415?5:15;rightPadding:leftPadding
-                    onClicked:studio.tab=index
+                    onClicked:studio.selectModeTab(index)
                 }
             }
-            Item {Layout.fillWidth:true}
+            StudioChoice {
+                visible:studio.width<745
+                model:["Overview","Framing","Night Planner","Exposure","Field Mode","My Sessions"]
+                currentIndex:studio.tab;Layout.fillWidth:true;Accessible.name:"Imaging tab"
+                onActivated:i=>studio.selectModeTab(i)
+            }
+            Item {Layout.fillWidth:true;visible:studio.width>=745}
             Pick {
-                visible:studio.width>=600
-                Layout.preferredWidth:studio.width>810?234:199
+                visible:studio.width>=880 && studio.tab<4 && !(studio.tab===3 && ledger.shot?.mode)
+                Layout.preferredWidth:studio.width>950?234:184
                 model:studio.nightData?.targets ?? [];currentIndex:studio.targetIndex
                 Accessible.name:"Imaging target"
                 onActivated:i=>studio.chooseTarget(i)
             }
         }
         Pick {
-            visible:studio.width<600; Layout.fillWidth:true
+            visible:studio.width<880 && studio.tab<4 && !(studio.tab===3 && ledger.shot?.mode); Layout.fillWidth:true
             model:studio.nightData?.targets ?? [];currentIndex:studio.targetIndex
             Accessible.name:"Imaging target"
             onActivated:i=>studio.chooseTarget(i)
@@ -155,7 +179,7 @@ Item {
         Loader {
             id:body
             Layout.fillWidth:true;Layout.fillHeight:true
-            active:!!studio.kit && !!studio.target && !!studio.info
+            active:!!studio.kit && !!studio.target && !!studio.info && !!ledger.shot
             sourceComponent:Component {
                 ScrollView {
                     id:viewport
@@ -164,15 +188,15 @@ Item {
                     ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
                     Loader {
                         width:viewport.availableWidth
-                        height:Math.max(viewport.availableHeight,studio.small?[962,970,858][studio.tab]:[558,587,595][studio.tab])
-                        sourceComponent:[overview,framing,planner][studio.tab]
+                        height:Math.max(viewport.availableHeight,studio.tab>=3 ? (item?.implicitHeight??0) : studio.small?[962,970,858][studio.tab]:[558,587,595][studio.tab])
+                        sourceComponent:[overview,framing,planner,exposure,fieldPage,history][studio.tab]
                     }
                 }
             }
         }
         Hint {
             Layout.fillWidth:true;font.pixelSize:12;wrapMode:Text.Wrap
-            text:studio.notice || "Nashville sample   ·   Simulated skyline and weather   ·   Times in CST   ·   Preview saves stay separate"
+            text:ledger.failed?"Local save unavailable. Previous records preserved.":studio.notice || "Nashville sample   ·   Simulated skyline and weather   ·   Times in CST   ·   Preview saves stay separate"
             color:studio.notice?App.Palette.accent:App.Palette.muted
         }
     }
@@ -276,7 +300,7 @@ Item {
                         Head {text:studio.target.name;Layout.fillWidth:true;font.pixelSize:studio.titleSize*.85;fontSizeMode:Text.HorizontalFit;minimumPixelSize:18}
                         Hint {text:"Sample equipment"}
                         Pick {
-                            model:studio.nightData.cameras;currentIndex:studio.camera;Layout.fillWidth:true
+                            model:studio.allKits;currentIndex:studio.camera;Layout.fillWidth:true
                             Accessible.name:"Camera setup"
                             onActivated:i=>studio.camera=i
                         }
@@ -380,6 +404,7 @@ Item {
                         App.MissionAction {text:"+";Accessible.name:modelData+" five minutes later";onClicked:studio.adjust(index,(index?studio.end:studio.start)+1)}
                     }
                 }
+                App.MissionAction {text:"Multi-target";onClicked:queuePopup.open()}
                 App.MissionAction {text:"Best window";onClicked:studio.resetWindow()}
                 App.MissionAction {text:"Load saved";enabled:sessionFile.loaded;onClicked:studio.restore(sessionFile.text())}
             }
@@ -406,4 +431,8 @@ Item {
             }
         }
     }
+    QueuePopup {id:queuePopup;studio:studioRoot}
+    Component {id:exposure;ExposurePage{studio:studioRoot}}
+    Component {id:fieldPage;FieldPage{studio:studioRoot}}
+    Component {id:history;Sessions{studio:studioRoot}}
 }

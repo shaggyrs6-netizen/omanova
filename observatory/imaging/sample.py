@@ -43,8 +43,8 @@ def build():
                                     cloud=6 if i<52 else 72, dark=bool(sun_alt[i]<=-18),
                                     moonUp=bool(moon_alt[i]>0), separation=round(separation[i],1)))
             rows.append(dict(id=key,name=t['name'].split(' · ')[1],kind=t['type'],
-                             extent=t['extent'],samples=samples))
-    return dict(targets=rows, cameras=[dict(name=f"{n} · {f} mm",w=w,h=h,f=f)
+                             extent=t['extent'],dec=t['dec'],samples=samples))
+    return dict(targets=rows, cameras=[dict(name=f"{n} · {f} mm",w=w,h=h,f=f,pixels=6000)
                                        for n,w,h,f in KIT])
 
 

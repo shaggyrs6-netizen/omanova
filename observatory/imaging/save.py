@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]/'.preview/studio'
 
 def save(record):
     if (record['target'] not in ('M42','M31','M45') or
-            record['camera'] not in range(4) or not -180 <= record['angle'] <= 180 or
+            type(record['camera']) is not int or record['camera'] < 0 or not -180 <= record['angle'] <= 180 or
             not 0 <= record['start'] < record['end'] <= 72):
         raise ValueError("Invalid preview session")
     filename = {'frame':'frame.json','session':'session.json'}[record['kind']]
