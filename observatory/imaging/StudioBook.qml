@@ -61,10 +61,10 @@ Item {
         const generic=shot.mode!==0
         return {id:Date.now(),name:label,kind:"session",target:s.target.id,camera:s.camera,kit:s.kit.name,
                 angle:s.angle,grid:s.grid,survey:s.survey,outline:s.outline,frame:s.field,
-                start:s.start,end:s.end,minutes:(s.end-s.start)*5,interval:generic?"Practice only":s.times,
-                date:"2026-12-19",site:"Nashville demo",shot:Object.assign({},shot),device,info:s.info,
+                start:s.start,end:s.end,minutes:(s.end-s.start)*5,interval:generic || s.noWindow?"Practice only":s.times,
+                date:s.day,site:s.site,timezone:s.nightData.timezone||"America/Chicago",siteId:s.nightData.siteId,zone:s.zone,shot:Object.assign({},shot),device,info:s.info,
                 image:generic?"":s.useArt?Qt.resolvedUrl("orion-art.png").toString():"file://"+s.dir+"/"+s.target.id+".jpg",
-                status:"Planned",notes:"",photos:[],checks:[],elapsed:0,frames:0}
+                status:generic || s.noWindow?"Practice":s.info.good?"Planned":"Review",notes:"",photos:[],checks:[],elapsed:0,frames:0}
     }
     function archive(row){
         records=[row,...records.filter(r=>r.id!==row.id)]
@@ -83,6 +83,7 @@ Item {
         studio.notice="Saved to My Sessions"
     }
     function prepare(row){
+        if(row && !studio.matches(row)){studio.notice="Select the saved night and site first";return}
         if(pending && (running || elapsed>0 || pending.checks.length)){
             studio.tab=4;studio.notice="Existing run restored · finish it before starting a new one";return
         }

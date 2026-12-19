@@ -174,11 +174,11 @@ Item {
                 }
                 ColumnLayout {
                     id:details;visible:!!history.row;anchors.fill:parent;anchors.margins:18;spacing:10
-                    Caption {text:"NASHVILLE DEMO   /   19 DEC 2026";font.bold:true;color:App.Palette.accent;font.pixelSize:13;font.letterSpacing:1}
+                    Caption {text:row?row.site+"   /   "+row.date:"";Layout.fillWidth:true;elide:Text.ElideRight;maximumLineCount:1;font.bold:true;color:App.Palette.accent;font.pixelSize:13;font.letterSpacing:1}
                     Caption {text:history.row?.name??"";font.bold:true;font.pixelSize:26}
                     Caption {text:history.row?row.kit+"   ·   "+E.devices[row.device]+"   ·   "+E.mounts[row.shot.mount]+(row.shot.mode?"":"   ·   "+row.angle+"°"):"";muted:true;Layout.fillWidth:true}
-                    Caption {text:history.row?E.seconds(row.shot.seconds)+"   ·   ISO "+row.shot.iso+"   ·   ƒ/"+row.shot.stop+"   ·   "+(row.status==="Planned"?row.shot.count+" planned":row.frames+" / "+row.shot.count+" practice")+" frames   ·   "+E.duration(row.shot.seconds*(row.status==="Planned"?row.shot.count:row.frames)):"";Layout.fillWidth:true}
-                    Caption {visible:!!row && !row.shot.mode;text:row?row.interval+" CST   ·   Cloud "+row.info.cloud+"%   ·   Moon "+row.info.moon+"° away":"";Layout.fillWidth:true;muted:true}
+                    Caption {text:history.row?E.seconds(row.shot.seconds)+"   ·   ISO "+row.shot.iso+"   ·   ƒ/"+row.shot.stop+"   ·   "+(["Planned","Practice","Review"].includes(row.status)?row.shot.count+" planned":row.frames+" / "+row.shot.count+" practice")+" frames   ·   "+E.duration(row.shot.seconds*(["Planned","Practice","Review"].includes(row.status)?row.shot.count:row.frames)):"";Layout.fillWidth:true}
+                    Caption {visible:!!row && !row.shot.mode;text:row?row.interval+" "+(row.zone||"")+"   ·   Cloud "+(row.info.cloud===null?"unknown":row.info.cloud+"%")+"   ·   Moon "+row.info.moon+"° away":"";Layout.fillWidth:true;muted:true}
                     Photo {Layout.fillHeight:true;Layout.minimumHeight:138;Layout.fillWidth:true;url:row?.photos[history.photo]||row?.image||""}
                     Caption {text:row?.photos.length?history.displayName(row.photos[history.photo]||""):"Preview only · no linked photo";muted:true;font.pixelSize:13;Layout.fillWidth:true;elide:Text.ElideMiddle;maximumLineCount:1}
                     Flow {
@@ -203,7 +203,7 @@ Item {
                     }
                     Flow {
                         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:8
-                        App.MissionAction{text:"Load setup";onClicked:{studio.restore(JSON.stringify(row));book.shot=row.shot;book.device=row.device;studio.tab=3}}
+                        App.MissionAction{text:"Load setup";onClicked:{if(studio.restore(JSON.stringify(row))){book.shot=row.shot;book.device=row.device;studio.tab=3}}}
                         App.MissionAction{text:book.pending?"Resume field":"Practise";primary:true;onClicked:book.prepare(row)}
                     }
                 }

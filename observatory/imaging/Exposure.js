@@ -29,7 +29,8 @@ function defaults(mode, mount, kit, target) {
     if(mode===0){
         if(target.id==="M42")seconds=10
         if(mount===2)seconds=Math.min(seconds,8)
-        if(mount===1)seconds=shutter.filter(x=>x<=Math.min(seconds,limit(kit,target.dec))).pop() || shutter[0]
+        if(mount===1 && !kit.pixels)seconds=1/4
+        if(mount===1 && kit.pixels)seconds=shutter.filter(x=>x<=Math.min(seconds,limit(kit,target.dec))).pop() || shutter[0]
     }
     return {mode,mount,seconds,iso:m[2],stop:kit.stop||m[3],count:m[4],gap:mode===2||mode===8?0:1}
 }
@@ -53,6 +54,7 @@ function progress(p,seconds) {
 function recipeWarning(p,kit,target,span) {
     if(p.mode!==0)return "Technique guide · no event or visibility prediction for this subject."
     if(elapsed(p)>span)return "Sequence exceeds this window. Reduce frames or shorten exposures."
+    if(p.mount===1 && !kit.pixels)return "Pixel resolution missing. Add a camera profile for a drift estimate."
     if(p.mount===1 && p.seconds>limit(kit,target.dec))return "Star drift may exceed two pixels. Shorten your test exposure."
     if(p.mount===2)return "Check field rotation at the edges. Short exposures can help."
     return "Check focus and inspect the histogram before committing to the sequence."

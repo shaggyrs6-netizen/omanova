@@ -40,3 +40,11 @@ preview folder. Live profiles, observing logs and services are never imported.
   Two linked photos enable side-by-side comparison, including across sessions.
   Default target thumbnails are illustrations or survey views.
   Physical telescope connections and actual exposure verification remain separate.
+
+## 0.4.0 local live trial
+
+In the installed Observatory use Imaging under Observing. Night & location is shared with Tonight and My Night. Start and end labels follow the observing site's civil clock. After midnight the default may be the night which began yesterday. Use Next night to move forward. A five-minute UTC grid spans the evening to morning twilight with a margin on both sides.
+
+Live calculations read matching local weather from the active site or trip cache, combine enabled terrain and manual sectors, and use the saved observing height. Past time, missing weather, daylight, blocked targets and cloud above 30% cannot produce an automatic recommendation. The target list is still the three local survey fields. The initial selection favours the longest qualifying interval. Review ranges and practice runs are still possible without a forecast. The plan is not a guarantee of clear skies.
+
+Saved camera frames from Equipment are read without changing the profile. If none exist, an explicit example is available. Use Exposure → Camera profiles to add a Studio-specific setup including pixel count. A missing pixel count disables the drift calculation. Unknown tracking defaults to a fixed tripod. Live plans, runs, linked photo paths and local survey cutouts live under the XDG data directory in omanova-imaging. The preview retains its own files. The survey cutouts must be staged separately for this local trial.

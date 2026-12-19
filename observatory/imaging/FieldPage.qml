@@ -10,7 +10,8 @@ Item {
     readonly property var book:studio.book
     readonly property var row:book.pending
     readonly property var p:row?.shot
-    readonly property var sample:row?studio.nightData.targets.find(t=>t.id===row.target).samples[Math.min(72,row.start+Math.floor(book.elapsed/300))]:null
+    readonly property int tick:row?Math.min(studio.last,row.start+Math.floor(book.elapsed/300)):0
+    readonly property var sample:row && studio.matches(row) && row.interval!=="Practice only"?studio.nightData.targets.find(t=>t.id===row.target)?.samples[tick]:null
     readonly property int remaining:row?Math.max(0,row.minutes*60-book.elapsed):0
     readonly property color accent:"#ff7e73"
     readonly property color ink:"#ffada1"
@@ -68,7 +69,7 @@ Item {
                             Red {text:field.row?(field.row.device?E.devices[field.row.device]:field.row.kit)+"   ·   "+E.seconds(field.p.seconds)+"   ·   ISO "+field.p.iso+"   ·   ƒ/"+field.p.stop:"Open the exposure plan to prepare your sequence.";color:field.muted;Layout.fillWidth:true}
                             Red {
                                 visible:!!field.row && !field.p.mode
-                                text:field.sample?P.stamp(field.row.start+Math.floor(book.elapsed/300))+" CST   ·   "+Math.round(field.sample.az)+"° azimuth   ·   "+Math.round(field.sample.alt)+"° up":""
+                                text:field.sample?studio.stamp(field.tick)+" "+studio.zone+"   ·   "+Math.round(field.sample.az)+"° azimuth   ·   "+Math.round(field.sample.alt)+"° up":""
                                 Layout.fillWidth:true;font.bold:true
                             }
                             Red {text:book.progress?.complete?"SEQUENCE COMPLETE":book.running?(book.progress?.gap?"BETWEEN FRAMES":"TIMING EXPOSURES"):book.elapsed?"PAUSED":"READY"
@@ -80,7 +81,7 @@ Item {
                                 Rectangle {height:parent.height;width:parent.width*(field.row?book.elapsed/E.elapsed(field.p):0);color:field.accent;radius:5}
                             }
                             Red {text:(book.progress?.frames??0)+" / "+(field.p?.count??book.shot.count)+" practice frames";font.bold:true;font.pixelSize:21}
-                            Red {Layout.fillWidth:true;color:field.muted;text:!field.row?"No connected camera":field.p.mode?"Practice timer only · no event prediction":field.remaining?E.duration(field.remaining)+" in sample window   ·   "+(field.sample.cloud>30?"Cloud warning":field.sample.alt<=field.sample.horizon?"Below skyline":field.sample.cloud+"% cloud"):"Sample imaging window ended"}
+                            Red {Layout.fillWidth:true;color:field.muted;text:!field.row?"No connected camera":!field.sample?"Practice timer only · no event prediction":field.remaining?E.duration(field.remaining)+" in planned window   ·   "+(!Number.isFinite(field.sample.cloud)?"Cloud unknown":field.sample.cloud>30?"Cloud warning":field.sample.alt<=field.sample.horizon?"Below skyline":field.sample.cloud+"% cloud"):"Planned imaging window ended"}
                             RowLayout {
                                 RedButton {
                                     Layout.fillWidth:true;solid:true

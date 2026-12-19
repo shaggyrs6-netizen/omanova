@@ -19,7 +19,7 @@ Popup {
         ColumnLayout {
             width:area.availableWidth;spacing:10
             Caption{text:"Add camera setup";font.pixelSize:23;font.bold:true}
-            Caption{text:"Saved in this preview only. Use effective focal length including any reducer.";Layout.fillWidth:true;muted:true}
+            Caption{text:studio.live?"Saved locally in Imaging Studio. Use effective focal length including any reducer.":"Saved in this preview only. Use effective focal length including any reducer.";Layout.fillWidth:true;muted:true}
             Entry {id:title;placeholderText:"Setup name";maximumLength:36;Accessible.name:placeholderText}
             GridLayout{
                 columns:2;Layout.fillWidth:true

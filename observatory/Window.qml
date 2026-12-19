@@ -142,7 +142,7 @@ ShellRoot {
             readonly property bool extendedPages: !sky.fixture || shell.settingsTrial
             readonly property var tabs: Navigation.available(extendedPages).sort((a,b) => a.legacy-b.legacy).map(p => p.label)
             property bool panorama: false
-            readonly property bool imagingEnabled: shell.imagingTrial
+            readonly property bool imagingEnabled: shell.imagingTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_IMAGING_STATE"))
             property string pageId: shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
@@ -397,7 +397,7 @@ ShellRoot {
                     }
                     Item { Layout.fillWidth:true }
                     Copy {
-                        visible:ui.pageId==="imaging" && ui.width>765
+                        visible:shell.imagingTrial && ui.pageId==="imaging" && ui.width>765
                         text:"Nashville demo    ·    Sat 19 Dec    ·    19:30 CST"
                         color:ui.muted; font.pixelSize:15
                     }
@@ -407,7 +407,7 @@ ShellRoot {
                         font.pixelSize:14; color:ui.muted
                     }
                     App.ActionButton {
-                        visible: ["overview","conditions","sky-finder","my-night"].includes(ui.pageId)
+                        visible: (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial))
                         Layout.maximumWidth: Math.min(330,ui.width*0.34)
                         text: ui.width < 640 ? "Night ▾" : nightModel.current ?
                             (sky.fixture && nightModel.source === "active" ? sky.data?.place?.name : nightModel.dataSet.placeName)
@@ -418,7 +418,7 @@ ShellRoot {
                         background: Rectangle { radius: 6; color: parent.hovered ? App.Palette.hover : "transparent"; border.color: parent.visualFocus ? ui.accent : "transparent" }
                     }
                     Copy {
-                        visible: ui.width > 810 && nightModel.current && ["overview","conditions","sky-finder","my-night"].includes(ui.pageId)
+                        visible: ui.width > 810 && nightModel.current && (["overview","conditions","sky-finder","my-night"].includes(ui.pageId) || (ui.pageId==="imaging" && !shell.imagingTrial))
                         text: nightModel.current ? nightModel.currentTime : ""
                         font.family: "monospace"; font.pixelSize: 15
                     }
@@ -522,14 +522,6 @@ ShellRoot {
                         }
                     }
                 }
-                Loader {
-                    id: imagingLoader
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: ui.pageId==="imaging"
-                    active: shell.imagingTrial && (visible || !!item)
-                    sourceComponent: Component { Imaging.Studio {} }
-                }
                 NightSelection {
                     id: nightPicker
                     Layout.fillWidth: true
@@ -538,6 +530,14 @@ ShellRoot {
                     Layout.bottomMargin: 4
                     visible: editing
                     context: nightModel
+                }
+                Loader {
+                    id: imagingLoader
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: ui.pageId==="imaging"
+                    active: ui.imagingEnabled && (visible || !!item)
+                    sourceComponent: Component { Imaging.Studio {live:!shell.imagingTrial; context:nightModel; skyModel:sky} }
                 }
                 ScrollView {
                     id: scroll

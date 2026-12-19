@@ -3,6 +3,7 @@
 set -euo pipefail
 cd -P -- "$(dirname -- "$0")"
 umask 077
+unset OMANOVA_IMAGING_STATE
 export OMANOVA_IMAGING_PREVIEW="$PWD/.preview/studio"
 export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 export OMANOVA_IMAGING_AUDIO="$XDG_RUNTIME_DIR" OMANOVA_PHOTO_FOLDER="$HOME/Pictures"

@@ -20,7 +20,7 @@ Popup {
             const shot=E.defaults(0,b.shot.mount,studio.kit,t)
             shot.count=Math.min(9999,Math.floor(((w.end-w.start)*300+shot.gap)/(shot.seconds+shot.gap)))
             return Object.assign({},b.make(),{name:t.name,target:t.id,id:Date.now()*10+i,
-                start:w.start,end:w.end,interval:Plan.stamp(w.start)+" – "+Plan.stamp(w.end),
+                status:"Planned",start:w.start,end:w.end,interval:studio.stamp(w.start)+" – "+studio.stamp(w.end),
                 minutes:(w.end-w.start)*5,shot,device:0,info:Plan.describe(t.samples,w.start,w.end),
                 image:"file://"+studio.dir+"/"+t.id+".jpg",survey:true})
         })
@@ -34,7 +34,7 @@ Popup {
         ColumnLayout {
             width:sc.availableWidth;spacing:12
             Caption {text:"Plan multiple targets";font.bold:true;font.pixelSize:24}
-            Caption {text:studio.times+" CST   ·   "+(studio.kit?.name??"");Layout.fillWidth:true;color:App.Palette.accent}
+            Caption {text:studio.times+" "+studio.zone+"   ·   "+(studio.kit?.name??"");Layout.fillWidth:true;color:App.Palette.accent}
             Caption {text:"Uses the selected start and end, with at least 10 minutes to change targets. Includes tight crops and moonlit options for review. Each target gets its own starting camera settings.";muted:true;Layout.fillWidth:true}
             RowLayout {
                 Caption{text:"Time per target";Layout.fillWidth:true}
@@ -49,7 +49,7 @@ Popup {
                     Layout.fillWidth:true;implicitHeight:74
                     ColumnLayout {
                         anchors.fill:parent;anchors.margins:10
-                        Caption {text:Plan.stamp(parent.parent.modelData.start)+" – "+Plan.stamp(parent.parent.modelData.end)+"   ·   "+parent.parent.target.name;font.bold:true;Layout.fillWidth:true}
+                        Caption {text:studio.stamp(parent.parent.modelData.start)+" – "+studio.stamp(parent.parent.modelData.end)+"   ·   "+parent.parent.target.name;font.bold:true;Layout.fillWidth:true}
                         Caption {text:parent.parent.summary.peak+"° up   ·   Moon "+parent.parent.summary.moon+"° away"+(parent.parent.modelData.tight?"   ·   Tight crop":"");muted:true;Layout.fillWidth:true;font.pixelSize:14}
                     }
                 }

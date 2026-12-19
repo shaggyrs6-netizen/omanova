@@ -55,7 +55,7 @@ ColumnLayout {
                     App.MissionAction{text:"Reset";onClicked:book.preset(p.mode,p.mount)}
                 }
                 Caption{text:book.label;font.pixelSize:26;font.bold:true;Layout.fillWidth:true}
-                Caption{text:p.mode?"Technique practice · separate from the target window":studio.times+" CST   ·   "+studio.duration+" available";muted:true;Layout.fillWidth:true}
+                Caption{text:p.mode?"Technique practice · separate from the target window":studio.noWindow?"No confirmed window · practice only":studio.times+" "+studio.zone+"   ·   "+studio.duration+" available";muted:true;Layout.fillWidth:true}
                 GridLayout {
                     columns:2;Layout.fillWidth:true;columnSpacing:12;rowSpacing:10
                     Selector{title:"Shutter";model:E.shutter.map(E.seconds);current:E.shutter.indexOf(p.seconds);onChoose:i=>book.modify("seconds",E.shutter[i])}
@@ -76,7 +76,7 @@ ColumnLayout {
                         onActiveFocusChanged:if(!activeFocus)text=Qt.binding(()=>String(p.count))
                     }
                     App.MissionAction {text:"+";Accessible.name:"More frames";onClicked:book.modify("count",Math.min(9999,p.count+10))}
-                    App.MissionAction {text:"Fit time";visible:p.mode===0 && page.width>440;enabled:p.seconds<=page.span
+                    App.MissionAction {text:"Fit time";visible:p.mode===0 && page.width>440;enabled:!studio.noWindow && p.seconds<=page.span
                         onClicked:book.modify("count",Math.min(9999,Math.floor((page.span+p.gap)/(p.seconds+p.gap))))}
                 }
                 Rectangle {Layout.fillWidth:true;implicitHeight:1;color:App.Palette.line}
@@ -110,7 +110,7 @@ ColumnLayout {
                 Caption {
                     Layout.fillWidth:true;muted:true;font.pixelSize:14
                     text:book.device?"Use the phone guide if shutter or ISO is locked. Optics and manual settings are examples.":p.mode===0?
-                        E.scale(studio.kit).toFixed(2)+"″/px   ·   "+E.limit(studio.kit,studio.target.dec).toFixed(2)+" s to drift 2 px untracked. Check at 100%.":
+                        !studio.kit.pixels?"Add horizontal pixels in a camera profile for image scale.":E.scale(studio.kit).toFixed(2)+"″/px   ·   "+E.limit(studio.kit,studio.target.dec).toFixed(2)+" s to drift 2 px untracked. Check at 100%.":
                         "Example settings only. Confirm optics, framing and actual conditions before capture."
                 }
                 App.MissionAction {text:"Camera profiles";onClicked:profiles.open()}

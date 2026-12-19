@@ -31,7 +31,8 @@ with tarfile.open(fileobj=io.BytesIO(raw)) as archive:
     names=[m.name for m in archive.getmembers() if m.isfile()]
     if any(member.issym() for member in archive.getmembers()):
         raise SystemExit('Omarchy plugins must not contain symbolic links')
-    required=['docs/RELEASE-0.3.0.md','docs/SCREENSHOTS-0.3.0.md',
+    required=['observatory/imaging/live.py','observatory/imaging/Studio.qml','observatory/imaging/Plan.js',
+              'observatory/imaging/save.py','observatory/imaging/orion-art.png','docs/RELEASE-0.3.0.md','docs/SCREENSHOTS-0.3.0.md',
               'docs/screenshots/0.3.0/omanova-0.3.0.webp','docs/screenshots/0.3.0/mission-control.webp',
               'docs/screenshots/0.3.0/living-sky.webp','docs/screenshots/0.3.0/orbital.webp',
               'mission-control/src/StationOverlay.qml','mission-control/src/motion.cpp',

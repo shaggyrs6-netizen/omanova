@@ -75,3 +75,16 @@ test('Multi-target sequence never overlaps, repeats targets or runs outside the 
     }
     assert.equal(plan.sequence(sample.targets,{width:3.2,height:2.1},6,52,72).length,0)
 })
+test('Exclude past samples, distinguish uncertain weather and preserve calculated local times',()=>{
+    const sample={alt:42,horizon:0,dark:true,cloud:12,separation:54,moonUp:true}
+    const rows=[{...sample,past:true},{...sample,horizon:60},{...sample,label:"20:55"},{...sample,cloud:85,label:"21:00"}]
+    assert.equal(plan.best(rows).start,2)
+    assert.equal(plan.best(rows).end,3)
+    assert.match(plan.describe(rows,2,3).reason,/20:55.*21:00/)
+    rows[2].cloud=null
+    assert.equal(plan.best(rows).end,0)
+    assert.equal(plan.describe(rows,2,3).cloud,null)
+    assert.equal(plan.describe(rows,2,3).good,false)
+    assert.equal(plan.best(rows,true).start,2)
+    assert.equal(plan.sequence(rows.map((_,i)=>({samples:rows,extent:.4})),{width:3,height:2},1,0,3).length,0)
+})
