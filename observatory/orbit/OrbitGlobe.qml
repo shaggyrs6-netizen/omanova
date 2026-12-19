@@ -6,6 +6,7 @@ import Quickshell.Io
 
 Item {
     id: globe
+    property bool hideObserver: false
     property bool overview: false
     property var observer: null
     property var selected: null
@@ -151,7 +152,7 @@ Item {
             c.stroke()
             c.restore()
 
-            if (observer) {
+            if (observer && !hideObserver) {
                 c.fillStyle = App.Palette.ink
                 c.beginPath()
                 c.moveTo(x, y - 5); c.lineTo(x + 5, y)

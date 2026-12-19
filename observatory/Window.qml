@@ -8,6 +8,7 @@ import "./follow" as FollowPages
 import "./equipment" as EquipmentPages
 import "./calendar" as CalendarPages
 import "./offline" as OfflinePages
+import "./watch" as Watch
 import "./imaging" as Imaging
 import "./my_night" as MyNightPages
 import "./field" as FinderPages
@@ -35,6 +36,7 @@ ShellRoot {
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
+    readonly property bool watchTrial: settingsTrial && !!Quickshell.env("OMANOVA_WATCH_REPLAY")
     readonly property bool imagingTrial: settingsTrial && !!Quickshell.env("OMANOVA_IMAGING_PREVIEW")
     property bool compactOpen: false
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
@@ -65,11 +67,11 @@ ShellRoot {
 
     FloatingWindow {
         id: window
-        title: shell.imagingTrial ? "OMANOVA · Imaging Studio 0.4.0 preview" : shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
+        title: shell.watchTrial ? "OMANOVA · Orbital Watch 0.5.0 preview" : shell.imagingTrial ? "OMANOVA · Imaging Studio 0.4.0 preview" : shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
         color: (ui.pageId === "overview" || ui.pageId === "orbit") && !App.Palette.themed ? "#060e19" : App.Palette.background
-        implicitWidth: shell.imagingTrial ? 1450 : 1100
-        implicitHeight: shell.imagingTrial ? 910 : 760
-        minimumSize: Qt.size(360, 400)
+        implicitWidth: shell.watchTrial || shell.imagingTrial ? 1450 : 1100
+        implicitHeight: shell.watchTrial || shell.imagingTrial ? 910 : 760
+        minimumSize: shell.watchTrial ? Qt.size(640, 520) : Qt.size(360, 400)
         onVisibleChanged: if (!visible) Qt.quit()
         Shortcut {
             sequence:"Ctrl+K"
@@ -143,7 +145,7 @@ ShellRoot {
             readonly property var tabs: Navigation.available(extendedPages).sort((a,b) => a.legacy-b.legacy).map(p => p.label)
             property bool panorama: false
             readonly property bool imagingEnabled: shell.imagingTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_IMAGING_STATE"))
-            property string pageId: shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
+            property string pageId: shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
@@ -155,7 +157,7 @@ ShellRoot {
             readonly property var remaining: sectionPages.filter(p=>!shortcuts.includes(p.id))
             readonly property bool missions: ["following","trains","plumes"].includes(pageId)
             readonly property bool showingPlanets: pageId === "planets"
-            readonly property bool ownScroll: ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
+            readonly property bool ownScroll: (shell.watchTrial && pageId==="watchlist") || ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
             function windowMatchesNight(window) {
                 return nightModel.current && nightModel.source === "active" && !!window &&
@@ -377,7 +379,7 @@ ShellRoot {
                     Copy {
                         id: missionTitle
                         Accessible.role:Accessible.Heading
-                        text: ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: shell.watchTrial && ui.pageId==="watchlist" ? "Orbital Watch" : ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
@@ -397,8 +399,8 @@ ShellRoot {
                     }
                     Item { Layout.fillWidth:true }
                     Copy {
-                        visible:shell.imagingTrial && ui.pageId==="imaging" && ui.width>765
-                        text:"Nashville demo    ·    Sat 19 Dec    ·    19:30 CST"
+                        visible:((shell.imagingTrial && ui.pageId==="imaging") || (shell.watchTrial && ui.pageId==="watchlist")) && ui.width>765
+                        text:shell.watchTrial ? "Nashville    ·    19–20 Dec 2026    /    Replay" : "Nashville demo    ·    Sat 19 Dec    ·    19:30 CST"
                         color:ui.muted; font.pixelSize:15
                     }
                     Copy {
@@ -448,7 +450,7 @@ ShellRoot {
                             model: ui.shortcuts.length>1 ? ui.shortcuts : []
                             App.MissionAction {
                                 required property string modelData
-                                text: Navigation.shortLabel(modelData)
+                                text: shell.watchTrial && modelData==="watchlist" ? "Orbital Watch" : Navigation.shortLabel(modelData)
                                 selected: ui.pageId===modelData
                                 onClicked: { ui.navigate(modelData); if (modelData==="trips" && tripsLoader.item) tripsLoader.item.tab=0 }
                             }
@@ -483,7 +485,7 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 100
                         implicitHeight: 42
-                        model: ui.sectionPages
+                        model: shell.watchTrial ? ui.sectionPages.map(p=>p.id==="watchlist"?Object.assign({},p,{label:"Orbital Watch"}):p) : ui.sectionPages
                         textRole: "label"
                         currentIndex: ui.sectionPages.findIndex(p => p.id === ui.pageId)
                         Accessible.name: "Page in current section"
@@ -530,6 +532,25 @@ ShellRoot {
                     Layout.bottomMargin: 4
                     visible: editing
                     context: nightModel
+                }
+                Loader {
+                    id: watchLoader
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: shell.watchTrial && ui.pageId==="watchlist"
+                    active: visible || !!item
+                    sourceComponent: Component {
+                        ScrollView {
+                            id: watchScroll
+                            clip: true
+                            contentWidth: availableWidth
+                            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                            Watch.WatchPage {
+                                width: watchScroll.availableWidth
+                                height: Math.max(watchScroll.availableHeight,width<820?625:530)
+                            }
+                        }
+                    }
                 }
                 Loader {
                     id: imagingLoader
