@@ -63,7 +63,7 @@ Item {
                 angle:s.angle,grid:s.grid,survey:s.survey,outline:s.outline,frame:s.field,
                 start:s.start,end:s.end,minutes:(s.end-s.start)*5,interval:generic || s.noWindow?"Practice only":s.times,
                 date:s.day,site:s.site,timezone:s.nightData.timezone||"America/Chicago",siteId:s.nightData.siteId,zone:s.zone,shot:Object.assign({},shot),device,info:s.info,
-                image:generic?"":s.useArt?Qt.resolvedUrl("orion-art.png").toString():"file://"+s.dir+"/"+s.target.id+".jpg",
+                image:generic?"":s.useArt?Qt.resolvedUrl("orion-art.png").toString():s.surveyUrl(s.target.id),
                 status:generic || s.noWindow?"Practice":s.info.good?"Planned":"Review",notes:"",photos:[],checks:[],elapsed:0,frames:0}
     }
     function archive(row){

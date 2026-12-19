@@ -14,6 +14,9 @@ Item {
     required property var context
     required property var skyModel
     readonly property string dir: Quickshell.env(live?"OMANOVA_IMAGING_STATE":"OMANOVA_IMAGING_PREVIEW")
+    function surveyUrl(id) {
+        return ["M31","M42","M45"].includes(id) ? Qt.resolvedUrl("survey/"+id+".jpg").toString() : ""
+    }
     readonly property string zone:nightData?.zoneLabel??(live?"":"CST")
     readonly property string site:nightData?.site??(live?"":"Nashville demo")
     readonly property string day:nightData?.date??(live?"":"2026-12-19")
@@ -461,7 +464,7 @@ Item {
                     anchors.fill:parent;anchors.margins:12;columns:studio.small?2:4;columnSpacing:10
                     RowLayout {
                         Layout.fillWidth:true
-                        Image {visible:!studio.small; Layout.preferredHeight:56;Layout.preferredWidth:56;fillMode:Image.PreserveAspectCrop;source:studio.useArt?"orion-art.png":"file://"+studio.dir+"/"+studio.target.id+".jpg"}
+                        Image {visible:!studio.small; Layout.preferredHeight:56;Layout.preferredWidth:56;fillMode:Image.PreserveAspectCrop;source:studio.useArt?"orion-art.png":studio.surveyUrl(studio.target.id)}
                         ColumnLayout {
                             Layout.fillWidth:true
                             LabelText {text:studio.target.name;font.bold:true;font.pixelSize:studio.fs+3;Layout.fillWidth:true;elide:Text.ElideRight}

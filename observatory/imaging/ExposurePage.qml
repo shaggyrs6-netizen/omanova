@@ -98,7 +98,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillWidth:true;Layout.preferredHeight:88;Layout.fillHeight:true;clip:true;radius:8;color:"#061325"
                     Image {anchors.fill:parent;fillMode:Image.PreserveAspectCrop;opacity:.69;visible:!p.mode
-                        source:p.mode?"":studio.useArt?"orion-art.png":"file://"+studio.dir+"/"+studio.target.id+".jpg"}
+                        source:p.mode?"":studio.useArt?"orion-art.png":studio.surveyUrl(studio.target.id)}
                     App.MissionIcon {visible:p.mode!==0;size:60;anchors.right:parent.right;anchors.rightMargin:15;anchors.verticalCenter:parent.verticalCenter;color:App.Palette.accent
                         name:["stars","nightlight","planet","stars","satellite_alt","flare","orbit","landscape","rocket_launch","wb_twilight"][p.mode]}
                     Caption {x:14;anchors.verticalCenter:parent.verticalCenter;color:"white";font.bold:true;font.pixelSize:21;text:book.device?E.devices[book.device]:"Test frame";style:Text.Outline;styleColor:"#050c12"}

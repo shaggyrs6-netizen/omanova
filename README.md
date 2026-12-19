@@ -1,12 +1,18 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.3.0 · Living Desktop](docs/screenshots/0.3.0/omanova-0.3.0.webp)
+![OMANOVA 0.4.0 · Imaging Studio](docs/screenshots/0.4.0/omanova-0.4.0.webp)
 
-*Release artwork. [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
+
+## New in 0.4.0 · Imaging Studio
+
+Open **Observing → Imaging** to frame Orion, Andromeda or the Pleiades with your camera, find a window above your local horizon and plan exposures. Practise with the red timer and compare linked photos in My Sessions. Includes the 0.3.2 download recovery work.
+
+[Release notes](docs/RELEASE-0.4.0.md) · [Imaging guide](observatory/imaging/README.md) · [Third-party DSS2 fields and usage terms](observatory/imaging/survey/README.md)
 
 > **0.3.1 · Wallpaper login compatibility** fixes Start at login on systems without `omarchy-control`. [Release notes](docs/RELEASE-0.3.1.md) · [Living Desktop](docs/RELEASE-0.3.0.md) · [Changelog](CHANGELOG.md)
 
@@ -213,7 +219,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.3.1 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.4.0 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```

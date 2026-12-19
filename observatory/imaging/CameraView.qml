@@ -23,7 +23,7 @@ Item {
 
     Image {
         id: photo
-        source: view.art ? "orion-art.png" : "file://"+studio.dir+"/"+studio.target.id+".jpg"
+        source: view.art ? "orion-art.png" : studio.surveyUrl(studio.target.id)
         width: view.art ? Math.max(view.width/.884,view.height*1.5/.93) : view.scalePx*view.span
         height: width*(view.art ? 2/3 : 1)
         x:view.width/2-width*(view.art ? .442 : .5)

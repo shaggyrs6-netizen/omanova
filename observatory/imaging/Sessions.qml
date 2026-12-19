@@ -22,7 +22,12 @@ Item {
         gallery=false
     }
     function actual(url){return typeof url==="string" && url.startsWith("file:///")?url:""}
-    function thumb(r){return actual(r.photos?.[0] || r.image)}
+    // Resolve saved backdrops against this installation after an upgrade.
+    function backdrop(r) {
+        if (!r?.image) return ""
+        return r.image.endsWith("/orion-art.png") ? Qt.resolvedUrl("orion-art.png").toString() : studio.surveyUrl(r.target)
+    }
+    function thumb(r){return actual(r.photos?.[0] || backdrop(r))}
     function displayName(url){return decodeURIComponent(url.split("/").pop())}
     function compare(index){
         pair.first=index;pair.second=(index+1)%images.length
@@ -179,7 +184,7 @@ Item {
                     Caption {text:history.row?row.kit+"   ·   "+E.devices[row.device]+"   ·   "+E.mounts[row.shot.mount]+(row.shot.mode?"":"   ·   "+row.angle+"°"):"";muted:true;Layout.fillWidth:true}
                     Caption {text:history.row?E.seconds(row.shot.seconds)+"   ·   ISO "+row.shot.iso+"   ·   ƒ/"+row.shot.stop+"   ·   "+(["Planned","Practice","Review"].includes(row.status)?row.shot.count+" planned":row.frames+" / "+row.shot.count+" practice")+" frames   ·   "+E.duration(row.shot.seconds*(["Planned","Practice","Review"].includes(row.status)?row.shot.count:row.frames)):"";Layout.fillWidth:true}
                     Caption {visible:!!row && !row.shot.mode;text:row?row.interval+" "+(row.zone||"")+"   ·   Cloud "+(row.info.cloud===null?"unknown":row.info.cloud+"%")+"   ·   Moon "+row.info.moon+"° away":"";Layout.fillWidth:true;muted:true}
-                    Photo {Layout.fillHeight:true;Layout.minimumHeight:138;Layout.fillWidth:true;url:row?.photos[history.photo]||row?.image||""}
+                    Photo {Layout.fillHeight:true;Layout.minimumHeight:138;Layout.fillWidth:true;url:row?.photos[history.photo]||history.backdrop(row)}
                     Caption {text:row?.photos.length?history.displayName(row.photos[history.photo]||""):"Preview only · no linked photo";muted:true;font.pixelSize:13;Layout.fillWidth:true;elide:Text.ElideMiddle;maximumLineCount:1}
                     Flow {
                         Layout.fillWidth:true;Layout.preferredHeight:childrenRect.height;spacing:6

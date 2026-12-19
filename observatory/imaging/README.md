@@ -1,10 +1,10 @@
-# Imaging Studio · 0.4.0 sample
+# Imaging Studio · 0.4.0
 
-Run `./preview-imaging` from the isolated checkout after setting up the Python environment and DE440s. It opens the sample Observatory in a normal window. The Imaging tab is available in this preview only.
+Run `./preview-imaging` from the isolated checkout after setting up the Python environment and DE440s. It opens the sample Observatory in a normal window. For your own sky, use Imaging in the installed Observatory. See [live planning](#live-planning).
 
 The simulation uses Nashville on 19 December 2026, Central time. Skyfield calculates positions at five-minute intervals from 19:00 to 01:00. The skyline, equipment and cloud cover are examples. The longest continuous dark interval above the simulated skyline and 20° with cloud at most 30% is selected. The display flags a Moon within 35° and a target wider than the short sensor dimension. These are planning aids, not exposure or image-quality predictions. The 30-minute setup allowance is illustrative. The sample nominates Orion by default.
 
-The vivid Orion background is generated artwork for the design study. Switch to DSS2 for the projected frame. The circle is the catalogue extent, not an object contour. The preview's three six-degree TAN survey cutouts (2048 px, J2000, north up, east left) are held locally under `.preview/studio/` and are excluded from the repository. Cutouts were obtained from [CDS HiPS2FITS](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) using CDS/P/DSS2/color and the centres in field/catalog.json. The Digitized Sky Surveys were produced at STScI under US Government grant NAG W-2166 from photographic data obtained with the Oschin Schmidt Telescope and UK Schmidt Telescope. Review redistribution terms before a public release.
+The vivid Orion background is generated artwork for the design study. Switch to DSS2 for the projected frame. The circle is the catalogue extent, not an object contour. Three six-degree TAN survey cutouts (2048 px, J2000, north up, east left) are bundled under [survey](survey/README.md). Cutouts were obtained from [CDS HiPS2FITS](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) using CDS/P/DSS2/color and the centres in field/catalog.json. The Digitized Sky Surveys were produced at STScI under US Government grant NAG W-2166 from photographic data obtained with the Oschin Schmidt Telescope and UK Schmidt Telescope. The software licence excludes these survey images.
 
 Save framing and Save session each keep the latest sample in their own local JSON file. Load saved restores that tab's record. No login hooks, equipment connections or production state are needed.
 
@@ -41,10 +41,10 @@ preview folder. Live profiles, observing logs and services are never imported.
   Default target thumbnails are illustrations or survey views.
   Physical telescope connections and actual exposure verification remain separate.
 
-## 0.4.0 local live trial
+## Live planning
 
 In the installed Observatory use Imaging under Observing. Night & location is shared with Tonight and My Night. Start and end labels follow the observing site's civil clock. After midnight the default may be the night which began yesterday. Use Next night to move forward. A five-minute UTC grid spans the evening to morning twilight with a margin on both sides.
 
 Live calculations read matching local weather from the active site or trip cache, combine enabled terrain and manual sectors, and use the saved observing height. Past time, missing weather, daylight, blocked targets and cloud above 30% cannot produce an automatic recommendation. The target list is still the three local survey fields. The initial selection favours the longest qualifying interval. Review ranges and practice runs are still possible without a forecast. The plan is not a guarantee of clear skies.
 
-Saved camera frames from Equipment are read without changing the profile. If none exist, an explicit example is available. Use Exposure → Camera profiles to add a Studio-specific setup including pixel count. A missing pixel count disables the drift calculation. Unknown tracking defaults to a fixed tripod. Live plans, runs, linked photo paths and local survey cutouts live under the XDG data directory in omanova-imaging. The preview retains its own files. The survey cutouts must be staged separately for this local trial.
+Saved camera frames from Equipment are read without changing the profile. If none exist, an explicit example is available. Use Exposure → Camera profiles to add a Studio-specific setup including pixel count. A missing pixel count disables the drift calculation. Unknown tracking defaults to a fixed tripod. Live plans, runs and linked photo paths live under the XDG data directory in omanova-imaging. The preview retains its own files.

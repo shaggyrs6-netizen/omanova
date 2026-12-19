@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.3.2 — Download recovery (local trial)
+## 0.4.0 — Imaging Studio
+
+- Plan Orion, Andromeda and Pleiades sessions with saved horizons, shared location and matching weather.
+- Rotate a camera frame over three bundled DSS2 fields. Use saved equipment or define a new camera profile.
+- Plan multiple targets, estimate exposure sequences, rehearse in red light and compare linked images locally.
+- [Full notes](docs/RELEASE-0.4.0.md) · [Screenshots](docs/SCREENSHOTS-0.4.0.md)
+
+## 0.3.2 — Download recovery (included in 0.4.0)
 
 - Retry network lookup and connection failures after startup without waiting the usual two or three hours. A successful download returns the provider to its usual schedule.
 - Retry temporary weather service failures with increasing delays. Retain the last valid download and respect Retry-After. Forecasts still expire after six hours.

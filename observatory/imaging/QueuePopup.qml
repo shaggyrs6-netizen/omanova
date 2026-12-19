@@ -22,7 +22,7 @@ Popup {
             return Object.assign({},b.make(),{name:t.name,target:t.id,id:Date.now()*10+i,
                 status:"Planned",start:w.start,end:w.end,interval:studio.stamp(w.start)+" – "+studio.stamp(w.end),
                 minutes:(w.end-w.start)*5,shot,device:0,info:Plan.describe(t.samples,w.start,w.end),
-                image:"file://"+studio.dir+"/"+t.id+".jpg",survey:true})
+                image:studio.surveyUrl(t.id),survey:true})
         })
         b.records=plans.concat(b.records)
         b.selected=0
