@@ -1,14 +1,22 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.4.0 · Imaging Studio](docs/screenshots/0.4.0/omanova-0.4.0.webp)
+![OMANOVA 0.5.0 · Orbital Watch](docs/screenshots/0.5.0/omanova-0.5.0.webp)
 
-*Release artwork. [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [Orbital Watch gallery](docs/SCREENSHOTS-0.5.0.md) · [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-## New in 0.4.0 · Imaging Studio
+## New in 0.5.0 · Orbital Watch
+
+What's moving across your sky? Open **Orbit → Orbital Watch** to check for bright passes above your skyline. Pick a track on the rotating Earth and pin four more to compare. Use **Overhead** to narrow the list by compass direction. Optional 15-minute reminders work while Observatory is open.
+
+[Download 0.5.0](https://github.com/shaggyrs6-netizen/omanova/releases/tag/v0.5.0) · [Release notes](docs/RELEASE-0.5.0.md) · [Screenshots](docs/SCREENSHOTS-0.5.0.md)
+
+![Mission Control with the ISS and four pinned tracks in a sample replay](docs/screenshots/0.5.0/five-orbits.webp)
+
+## Imaging Studio
 
 Open **Observing → Imaging** to frame Orion, Andromeda or the Pleiades with your camera, find a window above your local horizon and plan exposures. Practise with the red timer and compare linked photos in My Sessions. Includes the 0.3.2 download recovery work.
 
@@ -219,7 +227,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.5.0 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```

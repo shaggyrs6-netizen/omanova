@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Orbital Watch
+
+- Select and pin tracks on a rotating Earth, identify overhead candidates and compare apparent pairs.
+- Filter estimated brightness with local skyline and weather checks. Arm optional 15-minute reminders while Observatory is open.
+- Explore rocket bodies, practise flash timing and open a separate Mission Control window.
+- [Release notes](docs/RELEASE-0.5.0.md) · [Gallery](docs/SCREENSHOTS-0.5.0.md)
+
 ## 0.4.0 — Imaging Studio
 
 - Plan Orion, Andromeda and Pleiades sessions with saved horizons, shared location and matching weather.
