@@ -14,26 +14,30 @@ Item {
     signal openTool(string tool,var item,string source)
     readonly property string dir:Quickshell.env("OMANOVA_WEEK")
     property var sites:[]
-    property int week:1
+    readonly property bool copied:Quickshell.env("OMANOVA_WEEK_COPY")==="1"
+    property double clock:Date.now()
+    Timer {running:page.copied;repeat:true;interval:30000;onTriggered:page.clock=Date.now()}
+    readonly property string zone:current?.zone??"CST"
+    property int week:copied?0:1
     property int siteIndex:0
     property int destination:1
-    property int mode:4
+    property int mode:copied?0:4
     property int selected:3
     property int tab:0
-    property bool calculated:false
+    property bool calculated:copied
     property bool weatherOff:false
     property string comparison:""
     property bool miles:true
     readonly property var site:sites[siteIndex]
-    readonly property var rows:site?P.week(site,week,mode,calculated,weatherOff):[]
+    readonly property var rows:site?P.week(site,week,mode,calculated,weatherOff,clock):[]
     readonly property int best:P.best(rows)
     readonly property var current:rows[selected]
-    readonly property string siteLabel:siteIndex===0?"Mt Juliet, TN":site?.name??""
-    readonly property string range:["14–20 Dec","21–27 Dec","28 Dec – 3 Jan"][week]
+    readonly property string siteLabel:copied?(site?.name??"Loading…"):siteIndex===0?"Mt Juliet, TN":site?.name??""
+    readonly property string range:copied?(rows.length?rows[0].long.split(" ").slice(1).join(" ")+" – "+rows[6].long.split(" ").slice(1).join(" "):""):["14–20 Dec","21–27 Dec","28 Dec – 3 Jan"][week]
     readonly property int dest:destination
-    readonly property var sides:current?[0,dest].map(i=>P.opportunity(sites[i],week*7+selected,comparison||current.id,calculated,weatherOff)):[]
+    readonly property var sides:current&&sites.length>1?[0,dest].map(i=>P.opportunity(sites[i],week*7+selected,comparison||current.id,calculated,weatherOff,clock)):[]
     readonly property int difference:sides.length?sides[1].length-sides[0].length:0
-    readonly property bool compareOK:sides.length===2&&sides.every(r=>r.known&&!r.special)
+    readonly property bool compareOK:sides.length===2&&sides.every(r=>r.known&&r.complete!==false&&!r.special)
     readonly property bool slim:width<950
     readonly property int pad:slim?12:18
     readonly property int big:width>1200?24:20
@@ -48,39 +52,49 @@ Item {
     function changeSite(){siteMenu.open()}
     PickMenu {
         id:siteMenu;x:Math.max(0,page.width-width-180);y:0
-        Repeater {model:page.sites;Choice{required property int index;required property var modelData;text:index===0?"Home · Mt Juliet":modelData.name;onTriggered:{page.siteIndex=index;if(index)page.destination=index;page.resetPick()}}}
+        Repeater {model:page.sites;Choice{required property int index;required property var modelData;text:page.copied?modelData.name:index===0?"Home · Mt Juliet":modelData.name;onTriggered:{page.siteIndex=index;if(index)page.destination=index;page.resetPick()}}}
     }
     function choose(n){selected=n;comparison=""}
     function quality(q){
         if(!normal)return accent
         return ({"Excellent":"#74f2ca","Good":"#8fe6bf","Poor":"#ff949c","Fair":"#ffd17e","Provisional":"#ffd17e"})[q]||muted
     }
-    function cloud(r){return r.known?r.cloud+"%":"—"}
+    function cloud(r){return r.known&&r.cloud!=null?r.cloud+"%":"—"}
     function note(r){
+        if(r.status==="Expired")return "Snapshot expired · reopen the preview"
+        if(r.status==="No terrain")return "Saved terrain unavailable · no recommendation"
+        if(r.launch)return r.launch.label+" · local visibility unconfirmed"
+        if(copied&&r.special&&!r.scheduled)return "No verified event · see the briefing for updates"
+        if(copied&&!r.length&&r.geo.length&&!r.special)return (r.known&&r.complete?"Conditions poor":"Weather unknown")+" · sky only "+P.labelAt(r,r.geo.start)+"–"+P.labelAt(r,r.geo.end)
+        if(copied&&r.pass&&!r.length)return r.pass.label+" · "+(r.known?"Conditions poor":"Weather unknown")
         if(!r.known)return r.special?"Awaiting event data":"Forecast pending · geometry only"
         if(r.special&&!r.scheduled)return "Outside the sample prediction range"
         if(r.id==="Launch")return "Webcast only · local visibility unconfirmed"
         if(r.id==="Aurora")return "Activity uncertain · check nearer the time"
         if(!r.length)return !r.geo.length?"Below your skyline or outside darkness":"No clear interval in this forecast"
-        return P.span(r)+"   ·   "+P.duration(r.length)+(r.special?" window":" above your skyline")
+        return P.when(r)+"   ·   "+P.elapsed(r)+(r.special?" window":" above your skyline")
     }
     function imageable(r){return ["M42","M31","M45"].includes(r.id)}
     function targetTool(r){return imageable(r)?"imaging":r.id==="Launch"?"events":r.id==="Aurora"?"aurora":r.id==="Meteors"?"meteors":r.special?"orbit":r.id==="Moon"?"moon":"planets"}
     function details(r){return imageable(r)?"Imaging Studio":r.id==="Launch"?"Events":r.id==="Aurora"?"Aurora":r.id==="Meteors"?"Meteors":r.special?"Orbit":r.id==="Moon"?"Moon":"Planets"}
     function tool(r){
-        if(imageable(r)){
+        if(imageable(r)&&!copied){
             const location=sites.find(s=>s.name===r.site), k=week*7+selected
             const frames={}
             for(const id of ["M42","M31","M45"]){
-                const obj=P.opportunity(location,k,id,calculated,weatherOff)
+                const obj=P.opportunity(location,k,id,calculated,weatherOff,clock)
                 frames[id]=Object.assign({},obj,{labels:obj.alt.map((_,i)=>P.time(i)),separation:location.nights[k].tracks[id].map(v=>v[3])})
             }
             r=Object.assign({},r,{frames:frames})
         }
-        openTool(targetTool(r),r,r.site==="Home"?"trip-home":"trip-destination")
+        openTool(targetTool(r),r,r.source||(r.site==="Home"?"trip-home":"trip-destination"))
     }
     function plan(r){actions.showPlan(r)}
-    FileView {path:page.dir+"/week.json";onLoaded:page.sites=JSON.parse(text())}
+    FileView {path:page.dir+"/week.json";onLoaded:{
+        const data=JSON.parse(text())
+        page.sites=data
+        if(page.copied){page.miles=data[0].miles;page.resetPick()}
+    }}
     component Txt:Text {font.pixelSize:page.body;color:page.ink;textFormat:Text.PlainText;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
     component Soft:Txt {color:page.muted;font.pixelSize:page.body-2}
     component Title:Txt {font.bold:true;font.pixelSize:page.big}
@@ -111,7 +125,7 @@ Item {
             Layout.fillWidth:true;spacing:7
             Repeater {
                 model:["Overview","Timeline","Compare locations"]
-                Btn {required property int index;required property string modelData;text:page.width<765&&index===2?"Compare":modelData;selected:page.tab===index;onClicked:page.tab=index}
+                Btn {required property int index;required property string modelData;enabled:index!==2||page.sites.length>1;text:page.width<765&&index===2?"Compare":modelData;selected:page.tab===index;onClicked:page.tab=index}
             }
             Item {Layout.fillWidth:true}
             Btn {text:page.width<780?"Tools ▾":"Briefing & export ▾";onClicked:actions.openTools()}
@@ -131,7 +145,7 @@ Item {
             }
         }
         RowLayout {
-            Soft {Layout.fillWidth:true;text:(page.calculated?"Calculated sky":"Illustrative sky")+"   ·   "+(page.weatherOff?"Weather off":"Sample forecasts and events")+"   ·   All times CST"}
+            Soft {Layout.fillWidth:true;text:page.copied&&page.site?"Private copy  ·  "+Qt.formatDateTime(new Date(page.site.snapshot),"HH:mm")+" PC time  ·  "+(page.weatherOff?"Weather off":page.site.fetched?"Cached weather":"Weather unavailable")+"  ·  "+page.site.timezone:(page.calculated?"Calculated sky":"Illustrative sky")+"   ·   "+(page.weatherOff?"Weather off":"Sample forecasts and events")+"   ·   All times CST"}
             Soft {visible:page.best>=0;text:page.best>=0?"★  "+page.rows[page.best].day+"   ·   "+page.rows[page.best].short:"";color:page.accent}
         }
     }
@@ -151,12 +165,12 @@ Item {
                     anchors.fill:parent;anchors.margins:page.pad;anchors.leftMargin:page.slim?18:28;spacing:page.height>750?8:3
                     Tag {text:(page.best===page.selected?"★   BEST NIGHT":page.current.status.toUpperCase())+"    /    "+page.current.day.toUpperCase()}
                     Title {font.pixelSize:Math.min(page.slim?34:46,parent.height*.23);text:page.current.title}
-                    Txt {font.pixelSize:page.body+2;text:page.note(page.current)}
+                    Txt {font.pixelSize:page.body+2;Layout.fillWidth:true;text:page.note(page.current)}
                     RowLayout {
                         App.MissionIcon {name:"cloud";color:page.ink;size:22}
                         Txt {text:page.cloud(page.current)+" cloud    ·  "}
                         App.MissionIcon {name:"nightlight";color:page.ink;size:20}
-                        Txt {text:page.current.length?(page.current.moonUp?"Moon above horizon":"Moon below horizon"):page.current.phase+"% illuminated"}
+                        Txt {text:page.current.length&&page.current.id!=="Moon"?(page.current.moonUp?"Moon above horizon":"Moon below horizon"):page.current.phase+"% illuminated"}
                     }
                     Item {Layout.fillHeight:true;Layout.maximumHeight:18}
                     RowLayout {
@@ -208,7 +222,7 @@ Item {
                     anchors.fill:parent;anchors.margins:page.pad;spacing:0
                     RowLayout {
                         Title {Layout.fillWidth:true;text:page.current.long.slice(0,-4)+"   ·   Observing window";font.pixelSize:page.big-2}
-                        Soft {text:plot.hoverTick>=0?P.time(plot.hoverTick)+"   ·   "+(page.current.known?page.current.clouds[plot.hoverTick]+"% cloud":"No forecast"):"All times CST"}
+                        Soft {text:plot.hoverTick>=0?P.labelAt(page.current,plot.hoverTick)+"   ·   "+(page.current.clouds[plot.hoverTick]!=null?page.current.clouds[plot.hoverTick]+"% cloud":"No forecast"):"Times in "+page.zone}
                     }
                     NightChart {id:plot;Layout.fillWidth:true;Layout.fillHeight:true;row:page.current}
                 }
@@ -225,14 +239,14 @@ Item {
                     anchors.fill:parent;anchors.margins:page.pad;spacing:3
                     RowLayout {
                         Title {Layout.fillWidth:true;text:"Seven nights";font.pixelSize:page.big+3}
-                        Soft {text:"All times CST"}
+                        Soft {text:"Times in "+page.zone}
                     }
                     RowLayout {
                         Layout.fillWidth:true;Layout.preferredHeight:24
                         Item {Layout.preferredWidth:page.slim?130:195;Layout.maximumWidth:Layout.preferredWidth}
                         Item {
                             Layout.fillWidth:true;Layout.rightMargin:34
-                            Repeater {model:7;Txt {required property int index;text:P.time(index*24);font.pixelSize:page.body-1;x:index*parent.width/6-width/2;anchors.verticalCenter:parent.verticalCenter}}
+                            Repeater {model:7;Txt {required property int index;text:P.labelAt(page.current,Math.round(index*page.current.flags.length/6));font.pixelSize:page.body-1;x:index*parent.width/6-width/2;anchors.verticalCenter:parent.verticalCenter}}
                         }
                     }
                     Repeater {
@@ -286,8 +300,8 @@ Item {
                         Layout.leftMargin:page.slim?10:0;Layout.fillWidth:true;spacing:6
                         Tag {text:page.current.day.toUpperCase()+"    /    SELECTED"}
                         Title {text:page.current.title;font.pixelSize:page.big+4}
-                        Txt {text:page.current.length?P.span(page.current)+" CST   ·   "+P.duration(page.current.length):page.note(page.current);Layout.fillWidth:true}
-                        Soft {text:page.cloud(page.current)+" cloud    ·    "+(page.current.length?(page.current.moonUp?"Moon above horizon":"Moon below horizon"):page.current.status)}
+                        Txt {text:page.current.length?P.when(page.current)+" "+page.zone+"   ·   "+P.elapsed(page.current):page.note(page.current);Layout.fillWidth:true}
+                        Soft {text:page.cloud(page.current)+" cloud    ·    "+(page.current.length&&page.current.id!=="Moon"?(page.current.moonUp?"Moon above horizon":"Moon below horizon"):page.current.status)}
                     }
                     ColumnLayout {
                         Layout.rightMargin:page.pad;Layout.maximumWidth:222;spacing:10
@@ -316,7 +330,7 @@ Item {
                     }
                     Item {Layout.fillWidth:true}
                     Btn {text:page.miles?"Miles":"km";onClicked:page.miles=!page.miles}
-                    Soft {visible:!page.slim;text:"All times CST  "}
+                    Soft {visible:!page.slim;text:page.copied?"Site local times":"All times CST  "}
                 }
             }
             RowLayout {
@@ -340,14 +354,14 @@ Item {
                                 ColumnLayout {
                                     anchors.left:parent.left;anchors.leftMargin:page.pad;anchors.bottom:parent.bottom;anchors.bottomMargin:10
                                     Title {font.pixelSize:page.big+8;text:side.spot.name}
-                                    Txt {text:!side.index?"⚐   Mt Juliet, TN":Math.round(P.distance(page.sites[0],side.spot)*(page.miles?1:1.609344))+(page.miles?" mi":" km")+" away   ·   Straight line"}
+                                    Txt {text:!side.index?(page.copied?"⚐   "+side.spot.timezone:"⚐   Mt Juliet, TN"):Math.round(P.distance(page.sites[0],side.spot)*(page.miles?1:1.609344))+(page.miles?" mi":" km")+" away   ·   Straight line"}
                                 }
                                 Btn {visible:side.index===1;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:10;text:"Destination ▾";onClicked:destMenu.open()
-                                    PickMenu{id:destMenu;Repeater{model:["Lakeside","Ridge"];Choice{required property int index;required property string modelData;text:modelData;onTriggered:page.destination=index+1}}}
+                                    PickMenu{id:destMenu;Repeater{model:page.sites.slice(1).map(s=>s.name);Choice{required property int index;required property string modelData;text:modelData;onTriggered:page.destination=index+1}}}
                                 }
                             }
                             Repeater {
-                                model:[["cloud","Cloud cover",page.cloud(side.modelData)],["nightlight","Sky darkness","Bortle "+side.spot.bortle],["landscape","Clear window",P.span(side.modelData)],["schedule","Usable time",P.duration(side.modelData.length)]]
+                                model:[["cloud","Cloud cover",page.cloud(side.modelData)],["nightlight",page.copied?"Skyline":"Sky darkness",page.copied?side.spot.mask:"Bortle "+side.spot.bortle],["landscape",page.copied?side.modelData.zone:"Clear window",!side.modelData.length&&side.modelData.geo.length&&page.copied?"Sky "+P.labelAt(side.modelData,side.modelData.geo.start)+"–"+P.labelAt(side.modelData,side.modelData.geo.end):P.span(side.modelData)],["schedule","Usable time",P.elapsed(side.modelData)]]
                                 ColumnLayout {
                                     required property var modelData
                                     Layout.fillWidth:true;Layout.leftMargin:page.pad;Layout.rightMargin:page.pad;spacing:0
@@ -371,10 +385,10 @@ Item {
                     App.MissionIcon {visible:!page.slim;name:"landscape";size:40;color:page.accent}
                     ColumnLayout {
                         Layout.fillWidth:true
-                        Title {Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:page.big-2;text:!page.compareOK?"Check again closer to the night":!page.sides[0].length&&!page.sides[1].length?"No clear window at either site":!page.difference?"No extra time away from home":(page.difference>0?page.sites[page.dest].name:"Home")+" gives you "+P.duration(Math.abs(page.difference))+" more"}
-                        Soft {Layout.fillWidth:true;wrapMode:Text.Wrap;text:!page.compareOK?"No reliable travel recommendation.":page.difference>0?"Darker site and a longer window. Sky darkness is estimated.":"Sample sky darkness is estimated. Check conditions before travelling."}
+                        Title {Layout.fillWidth:true;wrapMode:Text.Wrap;font.pixelSize:page.big-2;text:!page.compareOK?"Check again closer to the night":!page.sides[0].length&&!page.sides[1].length?"No clear window at either site":!page.difference?"No extra time away from home":(page.difference>0?page.sites[page.dest].name:page.sites[0].name)+" gives you "+P.duration(Math.abs(page.difference))+" more"}
+                        Soft {Layout.fillWidth:true;wrapMode:Text.Wrap;text:!page.compareOK?"No reliable travel recommendation.":page.copied?"Same target and date · times local to each site. Check conditions before travelling.":page.difference>0?"Darker site and a longer window. Sky darkness is estimated.":"Sample sky darkness is estimated. Check conditions before travelling."}
                     }
-                    Btn {primary:true;enabled:page.compareOK&&page.sides[page.difference>0?1:0].length>0;text:page.difference>0?"Plan at "+page.sites[page.dest].name:"Plan at Home";onClicked:page.plan(page.sides[page.difference>0?1:0])}
+                    Btn {primary:true;enabled:page.compareOK&&page.sides[page.difference>0?1:0].length>0;text:page.difference>0?"Plan at "+page.sites[page.dest].name:"Plan at "+page.sites[0].name;onClicked:page.plan(page.sides[page.difference>0?1:0])}
                     Btn {text:"Trip Planner ↗";onClicked:actions.trip(page.sides[1])}
                 }
             }

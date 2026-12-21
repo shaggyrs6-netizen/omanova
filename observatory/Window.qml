@@ -37,7 +37,8 @@ ShellRoot {
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
-    readonly property bool weekTrial: settingsTrial && !!Quickshell.env("OMANOVA_WEEK")
+    readonly property bool weekCopy: Quickshell.env("OMANOVA_WEEK_COPY")==="1"
+    readonly property bool weekTrial: (settingsTrial || weekCopy) && !!Quickshell.env("OMANOVA_WEEK")
     readonly property bool watchTrial: settingsTrial && !!Quickshell.env("OMANOVA_WATCH_REPLAY")
     readonly property bool watchEnabled: watchTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_WATCH_LIVE"))
     readonly property bool imagingTrial: settingsTrial && !!Quickshell.env("OMANOVA_IMAGING_PREVIEW")
@@ -47,7 +48,7 @@ ShellRoot {
     property Core.MissionControlState wallpaper: Core.MissionControlState {}
 
     LazyLoader {
-        active: shell.settingsTrial && shell.compactOpen
+        active: (shell.settingsTrial || shell.weekCopy) && shell.compactOpen
         FloatingWindow {
             title: qsTr("OMANOVA · Compact panel preview")
             color: App.Palette.background
@@ -398,7 +399,7 @@ ShellRoot {
                         maximumLineCount: 1; elide: Text.ElideRight
                     }
                     Tag {
-                        text: sky.fixture ? "Sample" : sky.runtimeStatus
+                        text: shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
                         padding: 6
                         Rectangle { anchors.fill:parent; color:"transparent"; border.color:ui.line; radius:6 }
                         color: ui.snapshotStale ? ui.amber : ui.muted
@@ -561,7 +562,11 @@ ShellRoot {
                             onCompactRequested:shell.compactOpen=true
                             onHintChanged:shell.weekHint=hint
                             onOpenTool:(tool,item,source)=>{
-                                if(tool==="my-night"||tool==="sky-finder"){
+                                if(item.pass){
+                                    ui.selectedEventId=item.pass.passId
+                                    ui.orbitTarget={station:item.id,rise:item.pass.rise,time:item.pass.peak}
+                                }
+                                if(shell.weekCopy||tool==="my-night"||tool==="sky-finder"){
                                     nightModel.select(source,item.date)
                                     if(tool==="my-night"&&myNightLoader.item)
                                         myNightLoader.item.selected=item.id==="ISS"?"r:25544":item.id==="Tiangong"?"r:48274":"t:"+item.id

@@ -33,7 +33,7 @@ def window_dew_risk(rows):
 def weather_hours(payload):
     raw = payload["hourly"]
     times = raw["time"]
-    if not isinstance(times, list) or not 1 <= len(times) <= 192:
+    if not isinstance(times, list) or not 1 <= len(times) <= 216:
         raise ValueError("Unexpected weather horizon")
     if any(not isinstance(raw[k], list) or len(raw[k]) != len(times) for k in FIELDS):
         raise ValueError("Unexpected weather fields")

@@ -11,7 +11,7 @@ var priorities=[
 function pad(n){return ("0"+n).slice(-2)}
 function time(i){let m=(1080+i*5)%1440;return pad(Math.floor(m/60))+":"+pad(m%60)}
 function duration(i){return i<=0?"—":((i>=12?Math.floor(i/12)+"h ":"")+(i%12?i%12*5+"m":"")).trim()}
-function span(row){return row.length?time(row.start)+"–"+time(row.end):"No confirmed window"}
+function span(row){return row.length?row.pass?row.pass.label:labelAt(row,row.start)+"–"+labelAt(row,row.end):"No confirmed window"}
 function bestRun(flags){
     let start=0,end=0,a=0
     for(let i=0;i<flags.length;i++){
@@ -25,7 +25,8 @@ function distance(a,b){
     return Math.round(7917.6*Math.asin(Math.sqrt(Math.sin((a.lat-b.lat)*d/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin((a.lon-b.lon)*d/2)**2)))
 }
 // Fictional intervals, in five-minute ticks after 18:00. No extrapolated orbits.
-function opportunity(site,index,id,calculated,weatherOff){
+function opportunity(site,index,id,calculated,weatherOff,now){
+    if(site.snapshot)return copiedOpportunity(site,index,id,weatherOff,now)
     const day=site.nights[index],d=index%7,home=site.name==="Home",lake=site.name==="Lakeside"
     const cloud=weatherOff?null:day.cloud
     const special=["ISS","Tiangong","Launch","Aurora"].includes(id)
@@ -65,7 +66,8 @@ function opportunity(site,index,id,calculated,weatherOff){
         image:images[id],site:site.name,status,score,moonUp,clouds,moon,alt,dark,horizon,flags,az,geo,special,scheduled,geometry,
         phase:day.moon,waxing:day.waxing,notes:day.notes,known:cloud!=null,deep})
 }
-function week(site,weekIndex,mode,calculated,weatherOff){
+function week(site,weekIndex,mode,calculated,weatherOff,now){
+    if(site.snapshot)return copiedWeek(site,weekIndex,mode,weatherOff,now)
     return featured.map((key,d)=>{
         const k=weekIndex*7+d
         const list=priorities[mode].map(id=>opportunity(site,k,id,calculated,weatherOff))
@@ -79,8 +81,9 @@ function week(site,weekIndex,mode,calculated,weatherOff){
     })
 }
 function best(rows){
+    const reliable=rows.some(r=>r.source&&r.score>0&&r.status!=="Provisional")
     let best=-1
-    for(let i=0;i<rows.length;i++)if(rows[i].score>0&&(best<0||rows[i].score>rows[best].score))best=i
+    for(let i=0;i<rows.length;i++)if((!reliable||rows[i].status!=="Provisional")&&rows[i].score>0&&(best<0||rows[i].score>rows[best].score))best=i
     return best
 }
 
@@ -101,4 +104,93 @@ function changes(before,after,plans,prefs,tomorrow){
             messages.push(n.day+" · Cloud now overlaps your plan")
     }
     return messages
+}
+
+// Snapshot data is always calculated, including in the weather-off rehearsal.
+function when(row){
+    if(!row.source||!row.length)return span(row)
+    const next=row.start>=row.midnight
+    const day=new Date(Date.parse(row.date+"T12:00Z")+86400000)
+    return (next?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][day.getUTCDay()]+" ":"")+span(row)+
+        (!next&&row.end>=row.midnight?" (+1)":"")
+}
+function labelAt(row,i){return row.labels ? row.labels[i] : time(i)}
+function elapsed(row){
+    if(row.pass)return Math.round((Date.parse(row.pass.finish)-Date.parse(row.pass.begin))/1000)+" s"
+    return duration(row.length)
+}
+function copiedOpportunity(site,index,id,weatherOff,now){
+    const day=site.nights[index], origin=Date.parse(day.origin), step=300000
+    now=now||Date.now()
+    const age=now-Date.parse(site.snapshot), fresh=age>=0&&age<7200000
+    const weatherAge=now-Date.parse(site.fetched)
+    const forecast=fresh&&!weatherOff&&site.fetched&&weatherAge>=0&&weatherAge<21600000
+    const special=["ISS","Tiangong","Launch","Aurora"].includes(id)
+    const deep=["M42","M31","M45","Meteors"].includes(id)
+    const series=day.tracks[id], n=day.labels.length-1
+    const clouds=[],moon=[],dark=[],alt=[],horizon=[],flags=[],geometry=[],az=[]
+    const slots=fresh&&!site.blocked?(day.slots[id]||[]).filter(p=>Date.parse(p.begin)>=now):[]
+    function at(t){return Math.floor((Date.parse(t)-origin)/step)}
+    function clear(p){
+        if(!forecast)return false
+        for(let j=at(p.begin);j<=Math.floor((Date.parse(p.finish)-origin-1)/step);j++){
+            if(day.forecast[j]==null||day.forecast[j]>30||day.dry[j]!==true)return false
+        }
+        return true
+    }
+    const launch=id==="Launch"?slots[0]:null
+    const pass=launch?null:slots.find(clear)||slots[0]
+    const shower=day.notes.some(s=>s.endsWith(" active")||s.endsWith(" peak date"))
+    let missing=false
+    for(let i=0;i<=n;i++){
+        const up=day.tracks.Moon[i][0]>0
+        const night=day.tracks.Sun[i][0]<(deep?-18:-6)
+        const inside=pass&&i>=at(pass.begin)&&i<Math.ceil((Date.parse(pass.finish)-origin)/step)
+        const h=series?series[i][0]:inside?pass.elevation:0
+        const cut=series?Math.max(20,series[i][2]):0
+        const c=forecast?day.forecast[i]:null
+        clouds.push(c);dark.push(night);moon.push(up);alt.push(h);horizon.push(cut)
+        az.push(series?series[i][1]:inside?pass.bearing:null)
+        if(i===n)break
+        const eligible=!site.blocked&&(special?!!inside:origin+i*step>=now&&night&&
+            (series?h>cut&&day.tracks.Sun[i+1][0]<(deep?-18:-6)&&series[i+1][0]>=Math.max(20,series[i+1][2]):id==="Meteors"&&shower&&!up))
+        if(eligible&&c==null)missing=true
+        geometry.push(eligible)
+        flags.push(eligible&&c!=null&&c<=30&&day.dry[i]===true&&(!special||clear(pass)))
+    }
+    const r=bestRun(flags), geo=bestRun(geometry)
+    const known=!!forecast&&clouds.some((v,i)=>v!=null&&dark[i])&&!site.blocked&&(!geo.length||!!r.length||!missing)
+    const slice=r.length?r:geo
+    const values=clouds.filter((v,i)=>v!=null&&(slice.length?i>=slice.start&&i<slice.end:dark[i]))
+    const cloud=known&&values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length):null
+    const moonUp=moon.slice(slice.start,slice.end).some(Boolean)
+    const status=site.blocked?"No terrain":!fresh?"Expired":special&&!pass?"Unconfirmed":
+        !known||(!r.length&&missing)?"Pending":!r.length?"Poor":day.provisional||missing||pass?.provisional?"Provisional":
+        deep&&moonUp&&day.moon>65?"Fair":r.length>=36&&cloud<=15?"Excellent":"Good"
+    let score=0
+    if(r.length){
+        const heights=alt.slice(r.start,r.end)
+        const clearance=heights.reduce((a,b)=>a+b,0)/heights.length
+        const close=series&&series.slice(r.start,r.end).some(p=>p[3]<30)
+        const glare=deep&&moonUp?day.moon*(close ? .6 : .36):0
+        score=Math.max(1,(special?30:r.length)+clearance*.35+(30-cloud)*.6-glare-(status==="Provisional"?18:0))
+    }
+    return Object.assign(r,{id,cloud,day:day.label,date:day.date,long:day.long,title:names[id],short:names[id],
+        image:images[id],site:site.name,status,score,moonUp,clouds,moon,alt,dark,horizon,flags,az,geo,special,
+        scheduled:!!pass||!!launch,pass,launch,midnight:day.midnight,geometry,phase:day.moon,waxing:day.waxing,notes:fresh?day.notes:[],known,deep,
+        complete:known&&!missing,source:site.source,labels:day.labels,zone:day.zone,origin:day.origin})
+}
+function copiedWeek(site,weekIndex,mode,weatherOff,now){
+    const gear=site.gear||[]
+    const candidates=priorities[mode].filter(id=>mode!==0||!["M31","M42"].includes(id)||
+        gear.some(g=>["binoculars","telescope","camera"].includes(g)))
+    return site.nights.slice(weekIndex*7,weekIndex*7+7).map((day,d)=>{
+        const list=candidates.map(id=>copiedOpportunity(site,weekIndex*7+d,id,weatherOff,now))
+        if(mode===7&&list[0].launch)return list[0]
+        if(mode===4){
+            const deep=list.filter(r=>r.deep&&r.score>0&&r.length>=6)
+            if(deep.length)return deep.sort((a,b)=>b.score-a.score)[0]
+        }
+        return list.sort((a,b)=>b.score-a.score||b.geo.length-a.geo.length)[0]
+    })
 }

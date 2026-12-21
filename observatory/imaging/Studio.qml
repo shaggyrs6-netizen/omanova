@@ -41,7 +41,20 @@ Item {
     }
     property var nextWeekFrame:null
     function weekFrame(r){
-        if(live || !Quickshell.env("OMANOVA_WEEK"))return
+        if(!Quickshell.env("OMANOVA_WEEK"))return
+        if(live){
+            if(!ready||day!==r.date||context.source!==r.source){nextWeekFrame=r;return}
+            nextWeekFrame=null
+            chooseTarget(nightData.targets.findIndex(t=>t.id===r.id))
+            tab=2
+            if(r.length){
+                const base=Date.parse(r.origin)
+                const a=target.samples.findIndex(t=>Date.parse(t.utc)===base+r.start*300000)
+                const b=target.samples.findIndex(t=>Date.parse(t.utc)===base+r.end*300000)
+                if(a>=0&&b>a){manual=true;start=a;end=b;notice="Window from The Week Ahead"}
+            }
+            return
+        }
         if(!nightData){nextWeekFrame=r;return}
         const targets=nightData.targets.map(t=>{
             const v=r.frames[t.id]
@@ -101,6 +114,7 @@ Item {
                 }
                 if(first || !studio.manual) studio.resetWindow()
                 studio.received=studio.requested
+                if(studio.nextWeekFrame)Qt.callLater(()=>{if(studio.nextWeekFrame)studio.weekFrame(studio.nextWeekFrame)})
                 studio.errorText=""
             }catch(e){studio.received="";studio.errorText="Check your location, saved horizon, terrain cache and equipment in Settings."}
         }

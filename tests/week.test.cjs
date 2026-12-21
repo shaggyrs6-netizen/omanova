@@ -49,3 +49,49 @@ test('alert rehearsal respects opt-in, missing data and site boundaries',()=>{
  assert.equal(w.changes([thu],[{...bad,known:false}],[thu],prefs,null).length,0)
  assert.ok(w.changes(rows,rows,[],prefs,rows[1].date)[0].includes("Ursids"))
 })
+
+function privateSite(){
+ const day={date:"2026-12-21",origin:"2026-12-21T22:00Z",slots:{},label:"Mon 21",long:"Monday 21 Dec",zone:"CST",
+    tracks:{},moon:80,midnight:96,notes:[],labels:[],forecast:[],dry:[]}
+ for(const id of ["Sun","Moon","Jupiter","Mars","Venus","M42","M45","M31"]){
+  day.tracks[id]=Array.from({length:13},()=>[id==="Sun"?-23:id==="Jupiter"?68:25,120,12,50])
+ }
+ for(let i=0;i<13;i++){day.labels.push("16:"+i);day.forecast.push(4);day.dry.push(true)}
+ return {source:"active",gear:["eye"],name:"Example",snapshot:"2026-12-21T20:00Z",fetched:"2026-12-21T19:00Z",nights:Array(7).fill(day)}
+}
+const now=Date.parse("2026-12-21T20:05Z")
+test("private copy ranks the actual track over weekday artwork, excludes missing and stale inputs",()=>{
+ const site=privateSite(), pick=()=>w.week(site,0,0,false,false,now)
+ assert.equal(pick()[0].id,"Jupiter")
+ assert.equal(pick()[3].id,"Jupiter")
+ assert.equal(w.best(w.week(site,0,0,false,false,now+7200000)),-1)
+ assert.equal(w.best(w.week(site,0,0,false,true,now)),-1)
+ site.fetched=null
+ assert.equal(w.best(pick()),-1)
+ site.fetched=site.snapshot
+ site.blocked=true
+ assert.equal(w.best(pick()),-1)
+})
+test("private windows never bridge unknown hours, precipitation or obstructions",()=>{
+ const s=privateSite(), d=s.nights[0], pick=()=>w.opportunity(s,0,"Jupiter",true,false,now)
+ d.forecast[3]=null
+ d.dry[7]=false
+ d.tracks.Jupiter[10][2]=80
+ assert.equal(pick().length,3)
+ assert.equal(pick().complete,false)
+ assert.equal(pick().status,"Provisional")
+ assert.equal(pick().flags[9],false)
+})
+test("short station passes preserve exact times and require fresh weather",()=>{
+ const s=privateSite(), d=s.nights[0], pick=()=>w.opportunity(s,0,"ISS",true,false,now)
+ assert.equal(pick().status,"Unconfirmed")
+ d.slots.ISS=[{begin:"2026-12-21T22:01:05Z",finish:"2026-12-21T22:02:16Z",label:"16:01:05–16:02:16",provisional:true}]
+ assert.equal(w.elapsed(pick()),"71 s")
+ assert.equal(pick().status,"Provisional")
+ d.forecast[0]=null
+ assert.equal(pick().length,0)
+})
+test("prefer reliable night over longer provisional and no pick for unconfirmed",()=>{
+ assert.equal(w.best([{source:"active",score:21,status:"Good"},{source:"active",score:60,status:"Provisional"}]),0)
+ assert.equal(w.best([{score:0}]),-1)
+})

@@ -17,31 +17,43 @@ Item {
     property string verb:""
     property var prefs:({enabled:false,day:6,hour:18,improved:false,rare:false,changed:false,best:false})
     property string lastBrief:""
+    property bool expanded:false
     property var plans:[]
     property var batch:[]
-    property string summary:w.best>=0?w.rows[w.best].day+" · "+w.rows[w.best].title+"   "+P.span(w.rows[w.best]):"No confirmed best night"
+    property var alerts:[]
+    property string summary:w.best>=0?w.rows[w.best].day+" · "+w.rows[w.best].title+"   "+P.when(w.rows[w.best]):"No confirmed best night"
+    Connections {
+        target:w
+        function onClockChanged(){
+            if(ctl.pick&&dialog.opened&&ctl.section==="plan"){
+                const site=w.sites.find(s=>s.source===ctl.pick.source)
+                ctl.pick=P.opportunity(site,w.week*7+w.selected,ctl.pick.id,true,w.weatherOff,w.clock)
+            }
+        }
+    }
     function showPlan(r){if(body.contentItem)body.contentItem.contentY=0;pick=r;section="plan";message="";dialog.open()}
     function eventSummary(){
         if(!w.site)return ""
         return w.site.nights.slice(w.week*7,w.week*7+7).map(d=>{
-            const highlights=d.notes.filter(n=>n.includes("peak")||n.includes("apart"))
-            return highlights.length?d.label+"   ·   "+highlights.join(", "):""
+            const highlights=w.copied?(w.current?.status==="Expired"?[]:d.notes):d.notes.filter(n=>n.includes("peak")||n.includes("apart"))
+            return highlights.length?d.label+"   ·   "+highlights.join(w.copied?"\n          ":", "):""
         }).filter(Boolean).join("\n")
     }
     function openTools(){if(body.contentItem)body.contentItem.contentY=0;section="tools";message="";dialog.open()}
     function direction(r){
+        if(r.pass)return "Peak · "+Math.round(r.pass.bearing)+"° bearing · "+Math.round(r.pass.elevation)+"° up. Check the full path in Orbit."
         if(!r.length||r.special||r.id==="Meteors")return "Check the sky guide"
         let i=Math.floor((r.start+r.end)/2)
-        return "N NE E SE S SW W NW".split(" ")[Math.round(r.az[i]/45)%8]+"   ·   "+Math.round(r.alt[i])+"° up at "+P.time(i)
+        return "N NE E SE S SW W NW".split(" ")[Math.round(r.az[i]/45)%8]+"   ·   "+Math.round(r.alt[i])+"° up at "+P.labelAt(r,i)
     }
     function pack(r){
-        return {id:r.id,title:r.title,date:r.date,site:r.site,known:r.known,start:r.start,end:r.end,status:r.status,direction:direction(r),mode:P.modes[w.mode]}
+        return {source:r.source,id:r.id,title:r.title,date:r.date,site:r.site,known:r.known,start:r.start,end:r.end,status:r.status,direction:direction(r),mode:P.modes[w.mode]}
     }
     function run(action,rows){
         if(worker.running)return
         verb=action
         batch=rows
-        pending=JSON.stringify({action,rows:rows.map(r=>pack(r)),prefs,destination:w.dest})+"\n"
+        pending=JSON.stringify({action,rows:rows.map(r=>pack(r)),prefs,destination:w.dest,alerts})+"\n"
         message="Preparing…"
         worker.stdinEnabled=true;worker.running=true
     }
@@ -66,7 +78,10 @@ Item {
         const after=w.rows.map(r=>r===risk?Object.assign({},r,{cloud:76,clouds:r.clouds.map(()=>76)}):r)
         const selection=P.changes(before,after,risk?[pack(risk)]:[],prefs,w.rows[1].date)
         if(prefs.best&&w.best>=0)selection.unshift("Best night · "+summary)
-        show(selection.length?"Simulation · "+selection.join("\n"):"No matching alerts for this sample")
+        if(w.copied&&selection.length){
+            alerts=selection
+            run("alerts",[])
+        }else show(selection.length?"Simulation · "+selection.join("\n"):"No matching alerts for this sample")
     }
     function brief(){
         const count=w.rows.filter(r=>r.score>0).length
@@ -74,9 +89,10 @@ Item {
     }
     function checkBrief(){
         const now=new Date()
-        if(prefs.enabled&&(now.getDay()+6)%7===prefs.day&&now.getHours()===prefs.hour&&lastBrief!==now.toDateString()){
+        if(!worker.running&&prefs.enabled&&(now.getDay()+6)%7===prefs.day&&now.getHours()>=prefs.hour&&lastBrief!==now.toDateString()&&w.current&&w.current.status!=="Expired"){
             lastBrief=now.toDateString()
-            brief()
+            if(w.copied)run("briefing",[])
+            else brief()
         }
     }
     Timer {running:true;repeat:true;interval:30000;onTriggered:ctl.checkBrief()}
@@ -91,10 +107,11 @@ Item {
         stdout:StdioCollector{id:reply}
         onExited:code=>{
             if(code!==0){ctl.show("Could not complete the preview action. Check the selected night.");return}
+            if(ctl.verb==="briefing"){if(reply.text.trim()==="Due")ctl.brief();return}
             if(ctl.verb==="trips"||ctl.verb==="my-night"){
                 dialog.close()
                 const r=ctl.batch[0]
-                w.openTool(ctl.verb,r,r.site==="Home"?"trip-home":"trip-destination")
+                w.openTool(ctl.verb,r,r.source||(r.site==="Home"?"trip-home":"trip-destination"))
             }else{
                 if(ctl.verb==="save")saved.reload()
                 ctl.show((["ics","html"].includes(ctl.verb)?"Saved in exports / ":"")+reply.text.trim())
@@ -130,8 +147,8 @@ Item {
                     ColumnLayout {
                         visible:ctl.section==="plan"&&!!ctl.pick
                         Layout.fillWidth:true;spacing:12
-                        WeekLabel {text:(ctl.pick?.site??"")+"   /   "+(ctl.pick?.long??"")+"   /   CST"}
-                        Art {Layout.fillWidth:true;Layout.preferredHeight:138;index:ctl.pick?.image??9}
+                        WeekLabel {text:(ctl.pick?.site??"")+"   /   "+(ctl.pick?.long??"")+"   /   "+(ctl.pick?.zone??"CST")}
+                        Art {Layout.fillWidth:true;Layout.preferredHeight:138;fraction:(ctl.pick?.phase??50)/100;index:ctl.pick?.image??9}
                         WeekText {font.pixelSize:22;font.bold:true;text:ctl.pick?.title??""}
                         WeekText {text:ctl.pick?w.note(ctl.pick)+"\n"+ctl.direction(ctl.pick):""}
                         RowLayout {
@@ -140,7 +157,7 @@ Item {
                             WeekButton {text:"Calendar";enabled:!!ctl.pick?.length;onClicked:ctl.exportRows("ics",[ctl.pick])}
                             WeekButton {text:ctl.pick?w.details(ctl.pick):"";onClicked:{dialog.close();w.tool(ctl.pick)}}
                         }
-                        WeekText {visible:!!ctl.pick?.notes?.length;text:ctl.pick?.notes?.join("   ·   ")??"";color:App.Palette.accent}
+                        WeekText {visible:!!ctl.pick?.notes?.length;text:ctl.pick?.notes?.join("\n")??"";color:App.Palette.accent}
                         WeekLabel {text:"OTHER OPPORTUNITIES"}
                         Repeater {
                             model:ctl.pick?P.choices.filter(k=>k!==ctl.pick.id).map(k=>P.opportunity(w.sites.find(s=>s.name===ctl.pick.site),w.week*7+w.selected,k,w.calculated,w.weatherOff)).filter(r=>r.length||r.scheduled).sort((a,b)=>a.start-b.start):[]
@@ -150,27 +167,28 @@ Item {
                                 WeekButton {text:"Select";onClicked:ctl.pick=parent.modelData}
                             }
                         }
-                        WeekText {text:"Sample only. My Night recalculates the sky for this site and date. Tool pages with independent sample events keep their own dates.";color:App.Palette.muted}
+                        WeekText {text:w.copied?"Private copy only. My Night and Imaging Studio recalculate for this date and site. Other tools show their own current schedules.":"Sample only. My Night recalculates the sky for this site and date. Tool pages with independent sample events keep their own dates.";color:App.Palette.muted}
                     }
                     ColumnLayout {
                         visible:ctl.section==="tools";Layout.fillWidth:true;spacing:12
                         WeekLabel {text:w.siteLabel+"   /   "+w.range+"   /   "+P.modes[w.mode]}
                         WeekText {text:ctl.summary;font.bold:true;font.pixelSize:19}
-                        WeekText {text:w.rows.filter(r=>r.score>0).length+" promising nights · "+w.rows.filter(r=>r.status==="Pending").length+" awaiting forecasts. All sample times are Central."}
+                        WeekText {text:w.rows.filter(r=>r.score>0).length+" promising nights · "+w.rows.filter(r=>r.status==="Pending").length+" awaiting forecasts. "+(w.copied?w.site?.timezone:"All sample times are Central.")}
                         RowLayout {
-                            WeekButton {text:"Mockup week";selected:!w.calculated;onClicked:{w.calculated=false;w.resetPick()}}
-                            WeekButton {text:"Calculated sky";selected:w.calculated;onClicked:{w.calculated=true;w.resetPick()}}
-                            WeekButton {text:w.weatherOff?"Weather off":"Sample weather";selected:!w.weatherOff;onClicked:{w.weatherOff=!w.weatherOff;w.resetPick()}}
+                            WeekButton {visible:!w.copied;text:"Mockup week";selected:!w.calculated;onClicked:{w.calculated=false;w.resetPick()}}
+                            WeekButton {visible:!w.copied;text:"Calculated sky";selected:w.calculated;onClicked:{w.calculated=true;w.resetPick()}}
+                            WeekButton {text:w.weatherOff?"Weather off":w.copied?"Cached weather":"Sample weather";selected:!w.weatherOff;onClicked:{w.weatherOff=!w.weatherOff;w.resetPick()}}
                         }
-                        WeekText {text:ctl.eventSummary();visible:!!text;color:App.Palette.accent}
-                        WeekText {text:"Calculated sky uses local Sun, Moon and target positions. Clouds, trees and sky darkness are examples. Missing weather never counts as clear.";color:App.Palette.muted}
-                        WeekLabel {text:"EXPORT   /   SAMPLE DATA"}
+                        WeekButton {visible:w.copied;text:ctl.expanded?"Hide events  ▴":"Passes, launches & sky events  ▾";onClicked:ctl.expanded=!ctl.expanded}
+                        WeekText {text:ctl.eventSummary();visible:!!text&&(!w.copied||ctl.expanded);color:App.Palette.accent}
+                        WeekText {text:w.copied?"Best overall uses your saved kit ("+(w.site?.gear??[]).join(", ")+"). Ranked by clear time, altitude, cloud and moonlight. Windows require ≤30% cloud, no precipitation and ≥10 km visibility. Unknown hours are excluded. Reopen for a fresh copy.":"Calculated sky uses local Sun, Moon and target positions. Clouds, trees and sky darkness are examples. Missing weather never counts as clear.";color:App.Palette.muted}
+                        WeekLabel {text:w.copied?"EXPORT   /   PRIVATE COPY":"EXPORT   /   SAMPLE DATA"}
                         RowLayout {
                             WeekButton {text:"Calendar (.ics)";onClicked:ctl.exportRows("ics",w.rows)}
                             WeekButton {text:"Printable offline guide";onClicked:ctl.exportRows("html",w.rows)}
                             WeekButton {text:"Save view as PNG";onClicked:ctl.png()}
                         }
-                        WeekText {text:"Files stay in .preview/week/exports. No calendar or cloud account is connected.";font.pixelSize:13;color:App.Palette.muted;wrapMode:Text.WrapAnywhere}
+                        WeekText {text:"Local files only · "+w.dir+"/exports";font.pixelSize:13;color:App.Palette.muted;wrapMode:Text.WrapAnywhere}
                         WeekLabel {text:"OPTIONAL   /   IN THIS PREVIEW ONLY"}
                         RowLayout {
                             WeekButton {text:ctl.prefs.enabled?"Briefing on":"Briefing off";selected:ctl.prefs.enabled;onClicked:ctl.change("enabled",!ctl.prefs.enabled)}

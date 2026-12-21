@@ -312,7 +312,7 @@ def build_snapshot(state, fixture=False):
         if settings["online"] and not fixture:
             lat, lon = key.split(",")
             query = urlencode({"latitude": lat, "longitude": lon, "hourly": ",".join(FORECAST_FIELDS),
-                               "timezone": "GMT", "forecast_days": 5})
+                               "timezone": "GMT", "forecast_days": 9})
             before = weather.copy()
             update_source(weather, now, timedelta(hours=3), lambda: get_json(f"{FORECAST_URL}?{query}"),
                           weather_hours, recovery="weather")
@@ -435,6 +435,19 @@ def check_station_alerts(state, snapshot, now, notify=deliver):
                 history = [record for record in history if utc(record["set"]) > now - timedelta(days=2)]
                 history.append(sent_record(event))
                 write(ledger, history)
+
+
+def week_receipts(folder, now, keys):
+    """Claim opt-in briefing/alert keys once per local day, including after wake."""
+    with lock(folder):
+        path = folder / 'week-receipts.json'
+        today = now.date().isoformat()
+        data = read(path, {})
+        previous = data.get('keys', []) if data.get('day') == today else []
+        pending = [item for item in dict.fromkeys(keys) if item not in previous]
+        if pending:
+            write(path, {'day': today, 'keys': (previous + pending)[-100:]})
+        return pending
 
 
 def watch(state, fixture):
