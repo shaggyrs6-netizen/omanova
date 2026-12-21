@@ -57,7 +57,7 @@ Item {
         message="Preparing…"
         worker.stdinEnabled=true;worker.running=true
     }
-    function trip(r){pick=r;run("trips",[r])}
+    function trip(r){if(w.live){w.openTool("trips",r,r.source);return}pick=r;run("trips",[r])}
     function exportRows(action,rows){
         const valid=action==="ics"?rows.filter(r=>r.length&&r.status!=="Unconfirmed"):rows
         if(!valid.length){show("No eligible observing windows to export");return}
@@ -106,7 +106,7 @@ Item {
         onStarted:{write(ctl.pending);stdinEnabled=false}
         stdout:StdioCollector{id:reply}
         onExited:code=>{
-            if(code!==0){ctl.show("Could not complete the preview action. Check the selected night.");return}
+            if(code!==0){ctl.show("Could not complete this action. Check the selected night.");return}
             if(ctl.verb==="briefing"){if(reply.text.trim()==="Due")ctl.brief();return}
             if(ctl.verb==="trips"||ctl.verb==="my-night"){
                 dialog.close()
@@ -167,7 +167,7 @@ Item {
                                 WeekButton {text:"Select";onClicked:ctl.pick=parent.modelData}
                             }
                         }
-                        WeekText {text:w.copied?"Private copy only. My Night and Imaging Studio recalculate for this date and site. Other tools show their own current schedules.":"Sample only. My Night recalculates the sky for this site and date. Tool pages with independent sample events keep their own dates.";color:App.Palette.muted}
+                        WeekText {text:w.live?"My Night and Imaging Studio recalculate for this date and site.":w.copied?"Private copy only. My Night and Imaging Studio recalculate for this date and site. Other tools show their own current schedules.":"Sample only. My Night recalculates the sky for this site and date. Tool pages with independent sample events keep their own dates.";color:App.Palette.muted}
                     }
                     ColumnLayout {
                         visible:ctl.section==="tools";Layout.fillWidth:true;spacing:12
@@ -175,21 +175,22 @@ Item {
                         WeekText {text:ctl.summary;font.bold:true;font.pixelSize:19}
                         WeekText {text:w.rows.filter(r=>r.score>0).length+" promising nights · "+w.rows.filter(r=>r.status==="Pending").length+" awaiting forecasts. "+(w.copied?w.site?.timezone:"All sample times are Central.")}
                         RowLayout {
+                            WeekButton {visible:w.live;text:"Refresh from cache";onClicked:{dialog.close();w.recalculate()}}
                             WeekButton {visible:!w.copied;text:"Mockup week";selected:!w.calculated;onClicked:{w.calculated=false;w.resetPick()}}
                             WeekButton {visible:!w.copied;text:"Calculated sky";selected:w.calculated;onClicked:{w.calculated=true;w.resetPick()}}
                             WeekButton {text:w.weatherOff?"Weather off":w.copied?"Cached weather":"Sample weather";selected:!w.weatherOff;onClicked:{w.weatherOff=!w.weatherOff;w.resetPick()}}
                         }
                         WeekButton {visible:w.copied;text:ctl.expanded?"Hide events  ▴":"Passes, launches & sky events  ▾";onClicked:ctl.expanded=!ctl.expanded}
                         WeekText {text:ctl.eventSummary();visible:!!text&&(!w.copied||ctl.expanded);color:App.Palette.accent}
-                        WeekText {text:w.copied?"Best overall uses your saved kit ("+(w.site?.gear??[]).join(", ")+"). Ranked by clear time, altitude, cloud and moonlight. Windows require ≤30% cloud, no precipitation and ≥10 km visibility. Unknown hours are excluded. Reopen for a fresh copy.":"Calculated sky uses local Sun, Moon and target positions. Clouds, trees and sky darkness are examples. Missing weather never counts as clear.";color:App.Palette.muted}
-                        WeekLabel {text:w.copied?"EXPORT   /   PRIVATE COPY":"EXPORT   /   SAMPLE DATA"}
+                        WeekText {text:w.copied?"Best overall uses your saved kit ("+(w.site?.gear??[]).join(", ")+"). Ranked by clear time, altitude, cloud and moonlight. Windows require ≤30% cloud, no precipitation and ≥10 km visibility. Unknown hours are excluded. Check conditions again before leaving.":"Calculated sky uses local Sun, Moon and target positions. Clouds, trees and sky darkness are examples. Missing weather never counts as clear.";color:App.Palette.muted}
+                        WeekLabel {text:w.live?"EXPORT   /   LOCAL FILES":w.copied?"EXPORT   /   PRIVATE COPY":"EXPORT   /   SAMPLE DATA"}
                         RowLayout {
                             WeekButton {text:"Calendar (.ics)";onClicked:ctl.exportRows("ics",w.rows)}
                             WeekButton {text:"Printable offline guide";onClicked:ctl.exportRows("html",w.rows)}
                             WeekButton {text:"Save view as PNG";onClicked:ctl.png()}
                         }
                         WeekText {text:"Local files only · "+w.dir+"/exports";font.pixelSize:13;color:App.Palette.muted;wrapMode:Text.WrapAnywhere}
-                        WeekLabel {text:"OPTIONAL   /   IN THIS PREVIEW ONLY"}
+                        WeekLabel {text:w.live?"OPTIONAL   /   WHILE OPEN":"OPTIONAL   /   IN THIS PREVIEW ONLY"}
                         RowLayout {
                             WeekButton {text:ctl.prefs.enabled?"Briefing on":"Briefing off";selected:ctl.prefs.enabled;onClicked:ctl.change("enabled",!ctl.prefs.enabled)}
                             WeekButton {text:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"][ctl.prefs.day];onClicked:ctl.change("day",(ctl.prefs.day+1)%7)}
@@ -208,7 +209,7 @@ Item {
                         }
                         WeekText {text:"Briefing uses the PC clock while open. Test alerts simulates changing forecasts and a sample plan. Nothing runs at login or sends a desktop notification.";color:App.Palette.muted}
                         RowLayout {
-                            WeekButton {text:"Compact panel";onClicked:{dialog.close();w.compactRequested()}}
+                            WeekButton {visible:!w.live;text:"Compact panel";onClicked:{dialog.close();w.compactRequested()}}
                             Repeater {
                                 model:["normal","dim","red"]
                                 WeekButton {required property string modelData;text:modelData;selected:App.Palette.observingMode===modelData;onClicked:App.Palette.setObserving(modelData)}
@@ -222,8 +223,10 @@ Item {
                                 WeekText {text:modelData.date+"   ·   "+modelData.site+"   ·   "+modelData.title}
                                 WeekButton {text:"Review";onClicked:{
                                     const r=parent.modelData
-                                    w.siteIndex=w.sites.findIndex(s=>s.name===r.site)
-                                    const i=w.site.nights.findIndex(n=>n.date===r.date)
+                                    const idx=w.sites.findIndex(s=>s.name===r.site&&(!r.source||r.source===s.source))
+                                    const i=idx<0?-1:w.sites[idx].nights.findIndex(n=>n.date===r.date)
+                                    if(i<0){ctl.show("Outside the current planning dates or saved locations.");return}
+                                    w.siteIndex=idx
                                     w.week=Math.floor(i/7);w.choose(i%7)
                                     ctl.showPlan(P.opportunity(w.site,i,r.id,w.calculated,w.weatherOff))
                                 }}

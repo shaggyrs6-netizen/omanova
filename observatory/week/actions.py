@@ -1,4 +1,4 @@
-"""Preview-only exports and handoffs. No desktop commands or external services."""
+"""Local exports and handoffs with separate preview and installed paths."""
 from datetime import datetime, date, time, timedelta, UTC
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,7 +10,7 @@ import uuid
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
-from worker import read, write, week_receipts
+from worker import DEFAULT_STATE, read, write, week_receipts
 from astronomy import utc
 from observatory.trips.trips import validate_config
 from observatory.my_night import plan
@@ -44,8 +44,8 @@ def calendar(rows):
         def escape(text):
             return text.replace(chr(92),chr(92)*2).replace(chr(10),' ').replace(chr(13),' ').replace(',',chr(92)+',').replace(';',chr(92)+';')
         out+=['BEGIN:VEVENT' ,f'UID:{uuid.uuid4()}@omanova.local','DTSTAMP:'+stamp(datetime.now(UTC)),
-              'DTSTART:'+stamp(a),'DTEND:'+stamp(b),'SUMMARY:'+('[Preview] ' if r.get('source') else '[Sample] ')+escape(label),
-              'LOCATION:'+escape(r['site']),'STATUS:TENTATIVE','DESCRIPTION:Preview only. Recheck conditions before observing.','END:VEVENT']
+              'DTSTART:'+stamp(a),'DTEND:'+stamp(b),'SUMMARY:'+('' if r.get('live') else '[Preview] ' if r.get('source') else '[Sample] ')+escape(label),
+              'LOCATION:'+escape(r['site']),'STATUS:TENTATIVE','DESCRIPTION:Recheck conditions before observing.','END:VEVENT']
     return '\r\n'.join(out+['END:VCALENDAR',''])
 
 
@@ -54,7 +54,7 @@ def guide(rows):
          '<style>body{font:17px system-ui;max-width:52rem;margin:3rem auto;padding:1rem;color:#ebf6ff;background:#081325}h1,h2{color:#63edf1}section{break-inside:avoid;border-top:1px solid #748596}@media print{body,h1,h2{color:black;background:white}button{display:none}}</style>',
          '<h1>OMANOVA · The Week Ahead</h1><p>Sample only · Central time · Forecasts and events are illustrative. Recheck before going out.</p><button onclick="window.print()">Print guide</button>']
     if rows[0].get("source"):
-        out[-1]='<h1>The Week Ahead</h1><p>Private snapshot • site local times. Check weather and orbital predictions again before observing.</p>'
+        out[-1]='<h1>The Week Ahead</h1><p>Site local times. Check weather and orbital predictions again before observing.</p>'
     for r in rows:
         info={k:html.escape(str(r[k])) for k in ('title','site','date','status','mode','direction')}
         detail="No confirmed window"
@@ -67,8 +67,9 @@ def guide(rows):
 
 def run(root,request):
     action=request['action']
-    folder=root/'week'
-    if action in ('alerts','briefing') and os.environ.get('OMANOVA_WEEK_COPY')=='1':
+    live=os.environ.get('OMANOVA_WEEK_LIVE')=='1'
+    folder=root/'omanova-week' if live else root/'week'
+    if action in ('alerts','briefing') and (live or os.environ.get('OMANOVA_WEEK_COPY')=='1'):
         now=datetime.now().astimezone()
         if action=='briefing':
             prefs=request['prefs']
@@ -79,9 +80,9 @@ def run(root,request):
         return 'Simulation · '+'\n'.join(alerts) if alerts else 'Already shown · duplicate suppressed'
     if action=='preferences':
         write(folder/'preferences.json',request['prefs'])
-        return 'Saved in this preview only'
+        return 'Preferences saved locally' if live else 'Saved in this preview only'
     rows=request['rows']
-    copied=os.environ.get("OMANOVA_WEEK_COPY")=="1"
+    copied=live or os.environ.get("OMANOVA_WEEK_COPY")=="1"
     if copied:
         path=folder/'week.json'
         if path.stat().st_size > 12*1024*1024:
@@ -95,6 +96,7 @@ def run(root,request):
             night=next((n for n in site['nights'] if n['date']==row['date']),None)
             if not night:
                 raise ValueError
+            row['live']=live
             row['timezone']=site['timezone']
             a,b=row['start'],row['end']
             if a<b:
@@ -127,9 +129,10 @@ def run(root,request):
     if action=='save':
         plans=read(folder/'plans.json',[])
         write(folder/'plans.json',[r]+[p for p in plans if (p['date'],p['site'],p['id'])!=(r['date'],r['site'],r['id'])][:49])
-        return 'Night saved in this preview'
+        return 'Night saved locally' if live else 'Night saved in this preview'
     if copied:
-        data=root/'data'
+        data=root if live else root/'data'
+        if live and action=='trips':raise ValueError
         if action=='my-night':
             reference={'ISS':'25544','Tiangong':'48274'}.get(r['id'])
             plan.run(data/'omanova-my-night',data/'omasky',data/'omanova-offline',False,
@@ -161,7 +164,9 @@ def run(root,request):
 if __name__=='__main__':
     try:
         root=ROOT/'.preview'
-        if os.environ.get('OMANOVA_WEEK_COPY')=='1':
+        if os.environ.get('OMANOVA_WEEK_LIVE')=='1':
+            root=DEFAULT_STATE.parent
+        elif os.environ.get('OMANOVA_WEEK_COPY')=='1':
             root=Path(os.environ['OMANOVA_WEEK']).resolve().parent
             if root.parent!=ROOT/'.preview' or not root.name.startswith('private-week-'):
                 raise ValueError

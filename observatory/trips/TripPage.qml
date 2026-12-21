@@ -7,6 +7,16 @@ import Quickshell.Io
 
 Item {
     id:root
+    property string pendingNight:""
+    function draftNight(day) {
+        if(!draft){pendingNight=day;return}
+        pendingNight=""
+        tab=0
+        firstDate.text=day
+        lastDate.text=day
+        revision++
+        message="Date from The Week Ahead · save to update your trip."
+    }
     property var draft:null
     property var result:null
     property int tab:0
@@ -93,7 +103,7 @@ Item {
     FileView {
         id:configFile;path:root.statePath+"/trip.json";printErrors:false
         onLoaded: {
-            try {root.draft=JSON.parse(text());firstDate.text=root.draft.start;lastDate.text=root.draft.end;weather.checked=false;root.fillManual();root.readTerrain("terrain-status")}
+            try {root.draft=JSON.parse(text());firstDate.text=root.draft.start;lastDate.text=root.draft.end;weather.checked=false;root.fillManual();root.readTerrain("terrain-status");if(root.pendingNight)root.draftNight(root.pendingNight)}
             catch(e) {root.message="Could not read the trip settings."}
         }
     }

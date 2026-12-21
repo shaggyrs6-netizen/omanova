@@ -38,6 +38,7 @@ ShellRoot {
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
     readonly property bool weekCopy: Quickshell.env("OMANOVA_WEEK_COPY")==="1"
+    readonly property bool weekLive: !sky.fixture && Quickshell.env("OMANOVA_WEEK_LIVE")==="1"
     readonly property bool weekTrial: (settingsTrial || weekCopy) && !!Quickshell.env("OMANOVA_WEEK")
     readonly property bool watchTrial: settingsTrial && !!Quickshell.env("OMANOVA_WATCH_REPLAY")
     readonly property bool watchEnabled: watchTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_WATCH_LIVE"))
@@ -154,7 +155,7 @@ ShellRoot {
             readonly property var tabs: Navigation.available(extendedPages).sort((a,b) => a.legacy-b.legacy).map(p => p.label)
             property bool panorama: false
             readonly property bool imagingEnabled: shell.imagingTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_IMAGING_STATE"))
-            readonly property bool weekTrial:shell.weekTrial
+            readonly property bool weekTrial:shell.weekTrial || shell.weekLive
             property string pageId: shell.weekTrial ? "week" : shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
@@ -212,7 +213,7 @@ ShellRoot {
                 return value === null ? "Unavailable" : value + suffix
             }
             function navigate(id) {
-                if (!(id==="week" && shell.weekTrial) && !(id==="imaging" && imagingEnabled) && !Navigation.available(extendedPages).some(p => p.id === id)) return false
+                if (!(id==="week" && weekTrial) && !(id==="imaging" && imagingEnabled) && !Navigation.available(extendedPages).some(p => p.id === id)) return false
                 if (extraPages.visible) extraPages.close()
                 nightPicker.editing = false
                 panorama = false
@@ -553,7 +554,7 @@ ShellRoot {
                 }
                 Loader {
                     id:weekLoader
-                    active:shell.weekTrial
+                    active:ui.weekTrial
                     visible:ui.pageId==="week"
                     Layout.fillWidth:true
                     Layout.fillHeight:true
@@ -566,12 +567,13 @@ ShellRoot {
                                     ui.selectedEventId=item.pass.passId
                                     ui.orbitTarget={station:item.id,rise:item.pass.rise,time:item.pass.peak}
                                 }
-                                if(shell.weekCopy||tool==="my-night"||tool==="sky-finder"){
+                                if(shell.weekLive||shell.weekCopy||tool==="my-night"||tool==="sky-finder"){
                                     nightModel.select(source,item.date)
                                     if(tool==="my-night"&&myNightLoader.item)
                                         myNightLoader.item.selected=item.id==="ISS"?"r:25544":item.id==="Tiangong"?"r:48274":"t:"+item.id
                                 }
                                 ui.navigate(tool)
+                                if(tool==="trips"&&shell.weekLive) Qt.callLater(()=>tripsLoader.item?.draftNight(item.date))
                                 if(tool==="imaging") Qt.callLater(()=>imagingLoader.item?.weekFrame(item))
                             }
                         }
@@ -1068,6 +1070,10 @@ ShellRoot {
             }
             function freshness(): string {
                 return JSON.stringify({stale:sky.snapshotStale, planningStale:sky.plannerStale, next:sky.nextOpportunity?.id||null, verdict:ui.verdict, picks:ui.pageId==="overview"?(ui.screenItem?.picks?.length??0):null, mismatch:sky.runtimeMismatch})
+            }
+            function weekStatus(): string {
+                const w=weekLoader.item
+                return JSON.stringify({live:shell.weekLive,ready:!!w?.current,nights:w?.rows?.length??0,sites:w?.sites?.length??0})
             }
             function navigation(): string { return JSON.stringify({page:ui.pageId, section:ui.sectionId, pages:Navigation.available(ui.extendedPages), status:sky.runtimeStatus, installed:sky.installedRuntime, running:sky.data?.runtime, nightReady:!!nightModel.dataSet, nightError:nightModel.error}) }
             function fixtureSize(width:int, height:int):void { if(sky.fixture){window.implicitWidth=Math.max(360,width);window.implicitHeight=Math.max(400,height)} }

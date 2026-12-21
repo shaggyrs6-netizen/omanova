@@ -14,6 +14,11 @@ if [[ ${1:-} == --live ]]; then
     state="$state/live"
     if [[ ${OMANOVA_WEEK_COPY:-} == 1 ]]; then state="$OMANOVA_WEEK/app"; fi
     data="${XDG_DATA_HOME:-$HOME/.local/share}/omasky"
+    if [[ ${OMANOVA_WEEK_COPY:-} != 1 ]]; then
+        export OMANOVA_WEEK_LIVE=1 OMASKY_RUNTIME="$PWD"
+        export OMANOVA_WEEK="${XDG_DATA_HOME:-$HOME/.local/share}/omanova-week"
+        mkdir -p "$OMANOVA_WEEK/exports"
+    fi
     fixture=0
     launch_mode=live
 elif [[ ${1:-} == --settings-preview ]]; then

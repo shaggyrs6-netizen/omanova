@@ -14,7 +14,8 @@ Item {
     signal openTool(string tool,var item,string source)
     readonly property string dir:Quickshell.env("OMANOVA_WEEK")
     property var sites:[]
-    readonly property bool copied:Quickshell.env("OMANOVA_WEEK_COPY")==="1"
+    readonly property bool live:Quickshell.env("OMANOVA_WEEK_LIVE")==="1"
+    readonly property bool copied:live||Quickshell.env("OMANOVA_WEEK_COPY")==="1"
     property double clock:Date.now()
     Timer {running:page.copied;repeat:true;interval:30000;onTriggered:page.clock=Date.now()}
     readonly property string zone:current?.zone??"CST"
@@ -61,7 +62,7 @@ Item {
     }
     function cloud(r){return r.known&&r.cloud!=null?r.cloud+"%":"—"}
     function note(r){
-        if(r.status==="Expired")return "Snapshot expired · reopen the preview"
+        if(r.status==="Expired")return "Data expired · reopen the Observatory"
         if(r.status==="No terrain")return "Saved terrain unavailable · no recommendation"
         if(r.launch)return r.launch.label+" · local visibility unconfirmed"
         if(copied&&r.special&&!r.scheduled)return "No verified event · see the briefing for updates"
@@ -90,10 +91,35 @@ Item {
         openTool(targetTool(r),r,r.source||(r.site==="Home"?"trip-home":"trip-destination"))
     }
     function plan(r){actions.showPlan(r)}
-    FileView {path:page.dir+"/week.json";onLoaded:{
+    property bool loaded:false
+    property string problem:""
+    Process {
+        id:compute
+        readonly property string runtime:Quickshell.env("OMASKY_RUNTIME")
+        command:[runtime+"/.venv/bin/python",runtime+"/observatory/week/copied.py"]
+        environment:({"OPENBLAS_NUM_THREADS":"1","PYTHONDONTWRITEBYTECODE":"1"})
+        onExited:code=>{
+            if(code===0){
+                page.problem=""
+                if(page.loaded) weekly.reload()
+                else page.loaded=true
+            }else{
+                page.problem="Week unavailable. Check your active location and saved horizon."
+                page.sites=[]
+            }
+        }
+    }
+    function recalculate(){if(live&&!compute.running)compute.running=true}
+    Component.onCompleted:recalculate()
+    Timer {running:page.live;repeat:true;interval:600000;onTriggered:page.recalculate()}
+    FileView {id:weekly;path:page.live&&!page.loaded?"":page.dir+"/week.json";printErrors:false;onLoaded:{
         const data=JSON.parse(text())
+        const first=!page.site
+        if(!first && (page.siteIndex>=data.length || data[page.siteIndex].name!==page.site.name))page.siteIndex=0
+        if(page.destination>=data.length)page.destination=1
+        if(data.length<2&&page.tab===2)page.tab=0
         page.sites=data
-        if(page.copied){page.miles=data[0].miles;page.resetPick()}
+        if(first&&page.copied){page.miles=data[0].miles;page.resetPick()}
     }}
     component Txt:Text {font.pixelSize:page.body;color:page.ink;textFormat:Text.PlainText;elide:Text.ElideRight;verticalAlignment:Text.AlignVCenter}
     component Soft:Txt {color:page.muted;font.pixelSize:page.body-2}
@@ -128,12 +154,14 @@ Item {
                 Btn {required property int index;required property string modelData;enabled:index!==2||page.sites.length>1;text:page.width<765&&index===2?"Compare":modelData;selected:page.tab===index;onClicked:page.tab=index}
             }
             Item {Layout.fillWidth:true}
-            Btn {text:page.width<780?"Tools ▾":"Briefing & export ▾";onClicked:actions.openTools()}
+            Btn {enabled:!!page.current;text:page.width<780?"Tools ▾":"Briefing & export ▾";onClicked:actions.openTools()}
             Btn {
                 text:P.modes[page.mode]+"  ▾";onClicked:profiles.open()
                 PickMenu {id:profiles;Repeater {model:P.modes;Choice {required property int index;required property string modelData;text:modelData;onTriggered:{page.mode=index;page.resetPick()}}}}
             }
         }
+        Txt {visible:!page.current;Layout.fillWidth:true;text:page.problem||"Calculating local observing windows…"}
+        Btn {visible:!!page.problem;text:"Retry";onClicked:page.recalculate()}
         ScrollView {
             id:scroll
             Layout.fillWidth:true;Layout.fillHeight:true;clip:true;contentWidth:availableWidth
@@ -145,7 +173,7 @@ Item {
             }
         }
         RowLayout {
-            Soft {Layout.fillWidth:true;text:page.copied&&page.site?"Private copy  ·  "+Qt.formatDateTime(new Date(page.site.snapshot),"HH:mm")+" PC time  ·  "+(page.weatherOff?"Weather off":page.site.fetched?"Cached weather":"Weather unavailable")+"  ·  "+page.site.timezone:(page.calculated?"Calculated sky":"Illustrative sky")+"   ·   "+(page.weatherOff?"Weather off":"Sample forecasts and events")+"   ·   All times CST"}
+            Soft {Layout.fillWidth:true;text:page.copied&&page.site?(page.live?"Updated  ·  ":"Private copy  ·  ")+Qt.formatDateTime(new Date(page.site.snapshot),"HH:mm")+" PC time  ·  "+(page.weatherOff?"Weather off":page.site.fetched?"Cached weather":"Weather unavailable")+"  ·  "+page.site.timezone:(page.calculated?"Calculated sky":"Illustrative sky")+"   ·   "+(page.weatherOff?"Weather off":"Sample forecasts and events")+"   ·   All times CST"}
             Soft {visible:page.best>=0;text:page.best>=0?"★  "+page.rows[page.best].day+"   ·   "+page.rows[page.best].short:"";color:page.accent}
         }
     }
