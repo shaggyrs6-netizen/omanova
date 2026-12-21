@@ -53,3 +53,44 @@ class WeekCopy(unittest.TestCase):
         self.assertFalse(local_events([data],site,None,ticks,ZoneInfo('UTC'),[]))
         site['horizon']=[]
         self.assertIn('ISS',local_events([data],site,None,ticks,ZoneInfo('UTC'),[]))
+
+
+class DestinationWeather(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from observatory.week import copied
+        from worker import forecast_key, write
+        from astronomy import iso
+        import hashlib
+        self.now = datetime(2026, 12, 21, 11, tzinfo=UTC)
+        self.site = dict(lat=51.5074, lon=-0.1278)
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(copied, 'trip_state', return_value=self.root))
+        self.enterContext(patch.object(copied, 'DEFAULT_STATE', self.root))
+        self.enterContext(patch('socket.getaddrinfo', side_effect=AssertionError('Unexpected network access')))
+        self.fetch = copied.site_forecast
+        key = hashlib.sha256(forecast_key(self.site).encode()).hexdigest()[:16]
+        self.path = self.root / f'weather-{key}.json'
+        write(self.root/'trip.json', dict(weather=False))
+        hourly = {key: [0] for key in FIELDS}
+        hourly.update(time=[iso(self.now)], visibility=[20000], cloud_cover=[14])
+        self.cache = dict(fetched=iso(self.now), data=dict(hourly=hourly))
+        write(self.path, self.cache)
+
+    def test_one_time_permission_is_not_required_to_read_fresh_cache(self):
+        original = self.path.read_bytes()
+        hours, fetched, _ = self.fetch('trip-destination', self.site, {'weather':True}, self.now)
+        self.assertEqual(hours[self.now]['cloud_cover'], 14)
+        self.assertEqual(fetched, self.cache['fetched'])
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual((self.root/'trip.json').read_text(), '{"weather":false}')
+
+    def test_disabled_and_unmatched_forecasts_stay_unknown(self):
+        for source, place, enabled in [('active',self.site,True),('trip-destination',self.site,False),
+                                       ('trip-destination',dict(lat=36.16,lon=-86.78),True)]:
+            with self.subTest(source=source, enabled=enabled):
+                self.assertEqual(self.fetch(source,place,{'weather':enabled},self.now)[:2], ({},None))
+
+    def test_destination_age_limits(self):
+        for age in [timedelta(hours=6),timedelta(seconds=-1)]:
+            self.assertEqual(self.fetch('trip-destination',self.site,{'weather':True},self.now+age)[:2],({},None))

@@ -120,14 +120,17 @@ def weather_sample(row):
     return row['cloud_cover'],row['visibility']>=10000 and row['precipitation']==0
 
 
+def site_forecast(source, site, settings, now):
+    # The trip checkbox authorises one download only. Reuse its site-keyed
+    # cache offline under the global weather switch and normal freshness rules.
+    directory = None if source == 'active' else trip_state()
+    return cached_clouds(DEFAULT_STATE, dict(settings=settings, place=site), now, directory)
+
+
 def calculate(eph, ts, source, site, terrain, first, now, settings, profile, rows):
     zone = ZoneInfo(site['timezone'])
     active = source == 'active'
-    weather = settings.copy()
-    if not active and not read(trip_state()/'trip.json',{}).get('weather'):
-        weather['weather'] = False
-    clouds, fetched, _ = cached_clouds(DEFAULT_STATE, dict(settings=weather,place=site), now,
-                                       None if active else trip_state())
+    clouds, fetched, _ = site_forecast(source, site, settings, now)
     unavailable = site['useTerrain'] and not terrain
     if unavailable:
         rows = []
@@ -185,6 +188,7 @@ def calculate(eph, ts, source, site, terrain, first, now, settings, profile, row
             offset=stop
     return dict(name=site['name'],lat=site['lat'],lon=site['lon'],source=source,nights=nights,
                 timezone=site['timezone'],snapshot=iso(now),fetched=fetched,gear=profile['gear'],
+                fetchedLocal=utc(fetched).astimezone(zone).strftime('%d %b · %H:%M %Z') if fetched else None,
                 sky=profile['sky'] if active else 'unknown',miles=settings['distance_unit']=='mi',
                 blocked=unavailable,mask=('Terrain + ' if terrain else '')+str(len(site['horizon']))+' sectors')
 

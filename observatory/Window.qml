@@ -560,6 +560,11 @@ ShellRoot {
                     Layout.fillHeight:true
                     sourceComponent:Component {
                         Week.WeekPage {
+                            id:weekView
+                            Connections {
+                                target:nightModel
+                                function onTripRevisionChanged(){weekView.recalculate()}
+                            }
                             onCompactRequested:shell.compactOpen=true
                             onHintChanged:shell.weekHint=hint
                             onOpenTool:(tool,item,source)=>{

@@ -91,6 +91,7 @@ Item {
         openTool(targetTool(r),r,r.source||(r.site==="Home"?"trip-home":"trip-destination"))
     }
     function plan(r){actions.showPlan(r)}
+    property bool reloadPending:false
     property bool loaded:false
     property string problem:""
     Process {
@@ -99,6 +100,11 @@ Item {
         command:[runtime+"/.venv/bin/python",runtime+"/observatory/week/copied.py"]
         environment:({"OPENBLAS_NUM_THREADS":"1","PYTHONDONTWRITEBYTECODE":"1"})
         onExited:code=>{
+            if(page.reloadPending){
+                page.reloadPending=false
+                Qt.callLater(page.recalculate)
+                return
+            }
             if(code===0){
                 page.problem=""
                 if(page.loaded) weekly.reload()
@@ -109,7 +115,17 @@ Item {
             }
         }
     }
-    function recalculate(){if(live&&!compute.running)compute.running=true}
+    function recalculate(){
+        if(!live)return
+        if(compute.running)reloadPending=true
+        else compute.running=true
+    }
+    function forecastStamp(spot) {
+        if(weatherOff)return "Weather off"
+        if(!spot?.fetchedLocal)return "No current forecast"
+        const age=clock-Date.parse(spot.fetched)
+        return age>=0&&age<21600000 ? "Fetched "+spot.fetchedLocal : "Forecast expired"
+    }
     Component.onCompleted:recalculate()
     Timer {running:page.live;repeat:true;interval:600000;onTriggered:page.recalculate()}
     FileView {id:weekly;path:page.live&&!page.loaded?"":page.dir+"/week.json";printErrors:false;onLoaded:{
@@ -385,6 +401,7 @@ Item {
                                 ColumnLayout {
                                     anchors.left:parent.left;anchors.leftMargin:page.pad;anchors.bottom:parent.bottom;anchors.bottomMargin:10
                                     Title {font.pixelSize:page.big+8;text:side.spot.name}
+                                    Soft {visible:page.copied;color:page.ink;text:page.forecastStamp(side.spot)}
                                     Txt {text:!side.index?(page.copied?"⚐   "+side.spot.timezone:"⚐   Mt Juliet, TN"):Math.round(P.distance(page.sites[0],side.spot)*(page.miles?1:1.609344))+(page.miles?" mi":" km")+" away   ·   Straight line"}
                                 }
                                 Btn {visible:side.index===1;anchors.right:parent.right;anchors.top:parent.top;anchors.margins:10;text:"Destination ▾";onClicked:destMenu.open()
