@@ -95,3 +95,13 @@ test("prefer reliable night over longer provisional and no pick for unconfirmed"
  assert.equal(w.best([{source:"active",score:21,status:"Good"},{source:"active",score:60,status:"Provisional"}]),0)
  assert.equal(w.best([{score:0}]),-1)
 })
+test("freshness uses load time without relaxing future, expired or stale-weather checks",()=>{
+ const site=privateSite()
+ const created=Date.parse(site.snapshot)
+ const rowsAt=t=>w.week(site,0,0,true,false,t)
+ assert.ok(rowsAt(created-1).every(r=>r.status==="Expired"))
+ assert.equal(w.best(rowsAt(created+1500)),0)
+ assert.ok(rowsAt(created+7200000).every(r=>r.status==="Expired"))
+ site.fetched=new Date(created-21600000).toISOString()
+ assert.equal(w.best(rowsAt(created)), -1)
+})

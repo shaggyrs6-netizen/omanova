@@ -114,6 +114,9 @@ Item {
     Timer {running:page.live;repeat:true;interval:600000;onTriggered:page.recalculate()}
     FileView {id:weekly;path:page.live&&!page.loaded?"":page.dir+"/week.json";printErrors:false;onLoaded:{
         const data=JSON.parse(text())
+        // Calculation can start after the page clock. Read the clock again
+        // before publishing the new rows or choosing the first best night.
+        page.clock=Date.now()
         const first=!page.site
         if(!first && (page.siteIndex>=data.length || data[page.siteIndex].name!==page.site.name))page.siteIndex=0
         if(page.destination>=data.length)page.destination=1
