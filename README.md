@@ -468,6 +468,14 @@ elements over 72 hours from the pass stay off the bar. Elements over seven
 days from the pass are excluded. Nearby obstructions, actual cloud breaks and
 recent station manoeuvres can affect the result.
 
+## Lunar artwork
+
+The lunar surface uses [frame 0059](https://svs.gsfc.nasa.gov/vis/a000000/a005500/a005587/frames/730x730_1x1_30p/moon.0059.jpg)
+from [Moon Phase and Libration, 2026](https://svs.gsfc.nasa.gov/5587/),
+courtesy of NASA’s Scientific Visualization Studio. OMANOVA applies the
+calculated illumination and phase direction to a fixed north-up view.
+The illustration does not simulate libration or the Moon’s local tilt.
+
 ## Fixture provenance
 
 - [CelesTrak stations GP JSON](https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=JSON),

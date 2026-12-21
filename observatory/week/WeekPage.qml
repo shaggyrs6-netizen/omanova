@@ -156,7 +156,7 @@ Item {
             spacing:12
             Box {
                 Layout.fillWidth:true;Layout.preferredHeight:Math.max(184,Math.min(265,parent.height*.32))
-                Art {anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom;width:parent.width*.68;index:page.current.image;fraction:page.current.phase/100}
+                Art {anchors.right:parent.right;anchors.top:parent.top;anchors.bottom:parent.bottom;width:parent.width*.68;index:page.current.image;waxing:page.current.waxing;fraction:page.current.phase/100}
                 Rectangle {
                     anchors.fill:parent
                     gradient:Gradient {orientation:Gradient.Horizontal;GradientStop{position:0;color:page.panel}GradientStop{position:.34;color:page.panel}GradientStop{position:.71;color:"transparent"}}
@@ -198,7 +198,7 @@ Item {
                                 Txt {Layout.fillWidth:true;text:card.modelData.day;font.bold:true;font.pixelSize:page.body+1}
                                 Txt {visible:card.index===page.best;text:"★";color:page.accent}
                             }
-                            Art {Layout.fillHeight:true;Layout.fillWidth:true;index:card.modelData.image;fraction:card.modelData.phase/100;Shade{}}
+                            Art {Layout.fillHeight:true;Layout.fillWidth:true;index:card.modelData.image;waxing:card.modelData.waxing;fraction:card.modelData.phase/100;Shade{}}
                             ColumnLayout {
                                 Layout.fillWidth:true;Layout.leftMargin:page.slim?4:10;Layout.bottomMargin:7;spacing:3
                                 Txt {Layout.fillWidth:true;text:card.modelData.status;color:page.quality(text);font.bold:true;font.pixelSize:page.slim?13:page.body+1}
@@ -265,7 +265,7 @@ Item {
                                     Layout.preferredWidth:page.slim?130:195;Layout.maximumWidth:Layout.preferredWidth;Layout.fillHeight:true
                                     RowLayout {
                                         anchors.fill:parent;anchors.leftMargin:7;anchors.rightMargin:12;spacing:9
-                                        Art {visible:!page.slim;Layout.preferredWidth:Math.min(56,line.height-6);Layout.preferredHeight:width;index:line.modelData.image;fraction:line.modelData.phase/100}
+                                        Art {visible:!page.slim;Layout.preferredWidth:Math.min(56,line.height-6);Layout.preferredHeight:width;index:line.modelData.image;waxing:line.modelData.waxing;fraction:line.modelData.phase/100}
                                         ColumnLayout {
                                             Layout.fillWidth:true;spacing:1
                                             Txt {text:line.modelData.day;font.bold:true}
@@ -295,7 +295,7 @@ Item {
                 Layout.fillWidth:true;Layout.preferredHeight:Math.max(130,Math.min(parent.height*.27,222));Layout.maximumHeight:Layout.preferredHeight
                 RowLayout {
                     anchors.fill:parent;spacing:page.pad
-                    Art {visible:page.width>820;Layout.preferredWidth:page.width*.25;Layout.maximumWidth:page.width*.25;Layout.fillHeight:true;index:page.current.image;fraction:page.current.phase/100}
+                    Art {visible:page.width>820;Layout.preferredWidth:page.width*.25;Layout.maximumWidth:page.width*.25;Layout.fillHeight:true;index:page.current.image;waxing:page.current.waxing;fraction:page.current.phase/100}
                     ColumnLayout {
                         Layout.leftMargin:page.slim?10:0;Layout.fillWidth:true;spacing:6
                         Tag {text:page.current.day.toUpperCase()+"    /    SELECTED"}

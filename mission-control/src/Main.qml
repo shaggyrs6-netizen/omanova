@@ -1,3 +1,4 @@
+import "Lunar.js" as Lunar
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -115,7 +116,14 @@ ApplicationWindow {
       property real lit:scene.live?(scene.liveData.moon?.fraction||0):0.68
       property bool waxing:!scene.live || (scene.liveData.moon?.angle||0)<180
       onLitChanged:requestPaint();onWaxingChanged:requestPaint()
-      onPaint:{let c=getContext("2d");c.clearRect(0,0,width,height);let sz=2*lit-1;let sx=Math.sqrt(Math.max(0,1-sz*sz))*(waxing?1:-1);for(let y=0;y<42;y++)for(let x=0;x<42;x++){let a=(x-20.5)/19,b=(y-20.5)/19,q=a*a+b*b;if(q>1)continue;let z=Math.sqrt(1-q);c.fillStyle=(a*sx+z*sz>0)?"#d1e0e9":"#1e3448";c.fillRect(x,y,1,1);}}
+      readonly property url texture: "qrc:/assets/lunar-nearside.jpg"
+      Component.onCompleted: if(index===1)loadImage(texture)
+      onImageLoaded:requestPaint()
+      onPaint:{
+       const c=getContext("2d")
+       c.reset()
+       Lunar.paint(c,isImageLoaded(texture)?texture:null,21,21,19,lit,waxing,"normal")
+      }
      }
     }
    }

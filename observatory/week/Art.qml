@@ -5,6 +5,7 @@ Item {
     id: art
     property int index:0
     property real fraction:.55
+    property bool waxing:true
     clip:true
     Image {
         anchors.fill:parent
@@ -14,6 +15,6 @@ Item {
         fillMode:Image.PreserveAspectCrop
         mipmap:true
     }
-    Moon.MoonDisk {visible:art.index===11;anchors.centerIn:parent;height:parent.height*.94;width:height;fraction:art.fraction}
+    Moon.MoonDisk {visible:art.index===11;anchors.centerIn:parent;height:Math.min(parent.width,parent.height)*.98;width:height;fraction:art.fraction;waxing:art.waxing}
     Rectangle {anchors.fill:parent;color:App.Palette.observingMode==="red"?"#dc360202":App.Palette.observingMode==="dim"?"#99000000":"transparent"}
 }

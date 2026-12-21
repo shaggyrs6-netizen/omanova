@@ -148,7 +148,7 @@ Item {
                         visible:ctl.section==="plan"&&!!ctl.pick
                         Layout.fillWidth:true;spacing:12
                         WeekLabel {text:(ctl.pick?.site??"")+"   /   "+(ctl.pick?.long??"")+"   /   "+(ctl.pick?.zone??"CST")}
-                        Art {Layout.fillWidth:true;Layout.preferredHeight:138;fraction:(ctl.pick?.phase??50)/100;index:ctl.pick?.image??9}
+                        Art {Layout.fillWidth:true;Layout.preferredHeight:138;waxing:ctl.pick?.waxing??true;fraction:(ctl.pick?.phase??50)/100;index:ctl.pick?.image??9}
                         WeekText {font.pixelSize:22;font.bold:true;text:ctl.pick?.title??""}
                         WeekText {text:ctl.pick?w.note(ctl.pick)+"\n"+ctl.direction(ctl.pick):""}
                         RowLayout {

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import ".." as Core
 import "./orbit" as Orbit
+import "./moon" as Moon
 import "../qml/Omanova/StationGlyph.js" as Glyph
 import "../qml/Omanova" as App
 
@@ -284,7 +285,13 @@ ColumnLayout {
             RowLayout {
                 anchors { fill:parent; margins:12 }
                 spacing:9
-                App.MissionIcon { name:glyph;size:31; color:App.Palette.accent }
+                App.MissionIcon { visible:glyph!=="nightlight" || !Number.isFinite(hero.strip?.moonFraction); name:glyph;size:31; color:App.Palette.accent }
+                Moon.MoonDisk {
+                    visible:glyph==="nightlight" && Number.isFinite(hero.strip?.moonFraction)
+                    Layout.preferredWidth:38; Layout.preferredHeight:38
+                    fraction:hero.strip?.moonFraction??0
+                    waxing:hero.strip?.moonWaxing??true
+                }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing:2
