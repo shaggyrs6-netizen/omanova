@@ -6,6 +6,8 @@ import QtQuick.Layouts
 Item {
     id: root
     required property var sky
+    property string weekHint:""
+    signal openWeek()
     property string selection: ""
     readonly property var selected: sky.events.find(event => event.id === selection) || sky.featured || sky.events[0] || null
     readonly property bool staleOrbit: selected?.confidence === "Stale orbit"
@@ -85,6 +87,10 @@ Item {
             }
         }
 
+        ThemedButton {
+            visible:!!root.weekHint;Layout.fillWidth:true
+            text:root.weekHint;onClicked:root.openWeek()
+        }
         TabBar {
             id: tabs
             spacing:4

@@ -39,7 +39,23 @@ Item {
         date.setUTCDate(date.getUTCDate()+1)
         context.select(context.source,date.toISOString().slice(0,10))
     }
+    property var nextWeekFrame:null
+    function weekFrame(r){
+        if(live || !Quickshell.env("OMANOVA_WEEK"))return
+        if(!nightData){nextWeekFrame=r;return}
+        const targets=nightData.targets.map(t=>{
+            const v=r.frames[t.id]
+            return Object.assign({},t,{samples:v.alt.map((h,i)=>({
+                label:v.labels[i],alt:h,az:v.az[i],horizon:v.horizon[i],dark:v.dark[i],
+                cloud:v.clouds[i],moonUp:v.moon[i],separation:v.separation[i]}))})
+        })
+        nightData=Object.assign({},nightData,{targets:targets,site:r.site,date:r.date,siteId:"week-"+r.site,timezone:"America/Chicago",zoneLabel:"CST"})
+        chooseTarget(targets.findIndex(t=>t.id===r.id))
+        if(r.length){start=r.start;end=r.end}
+        tab=2
+    }
     function stamp(i) {
+        if(nightData?.siteId?.startsWith("week-"))return target.samples[i]?.label??"—"
         if(!live)return Plan.stamp(i)
         if(i<0)return nightData?.setupLabels[0]??"—"
         return target?.samples[i]?.label??"—"
@@ -126,7 +142,7 @@ Item {
     readonly property var suggested: target?Plan.best(target.samples):null
     readonly property var info: target?Plan.describe(target.samples,start,end):null
     readonly property bool fits: !!field && !!target && Math.min(field.width,field.height)>=target.extent
-    readonly property bool noWindow: live && !manual && suggested?.end===0
+    readonly property bool noWindow: (live || !!nightData?.siteId?.startsWith("week-")) && !manual && suggested?.end===0
     readonly property string times: noWindow?"No window":stamp(start)+" – "+stamp(end)
     readonly property string duration: noWindow?"—":Plan.duration(start,end)
     readonly property bool small: width<790
@@ -173,7 +189,7 @@ Item {
     onNoticeChanged:if(notice)timer.restart()
     FileView {
         path:studio.live?"":studio.dir+"/night.json";printErrors:false
-        onLoaded:{studio.nightData=JSON.parse(text());studio.resetWindow();ledger.preset(0,0)}
+        onLoaded:{studio.nightData=JSON.parse(text());studio.resetWindow();ledger.preset(0,0);if(studio.nextWeekFrame)studio.weekFrame(studio.nextWeekFrame)}
     }
     FileView { id:frameFile;path:studio.dir+"/frame.json";printErrors:false;watchChanges:true;onFileChanged:reload() }
     FileView { id:sessionFile;path:studio.dir+"/session.json";printErrors:false;watchChanges:true;onFileChanged:reload() }
@@ -291,7 +307,7 @@ Item {
             text:ledger.failed?"Local save unavailable. Previous records preserved.":studio.notice || (studio.live?
                 [studio.ready?studio.nightData?.horizon:"Updating",studio.zone,studio.kit?.example?"Example camera · add yours in Equipment":studio.kit?.name,
                 studio.ready && studio.nightData?.weatherFetched && studio.target?.samples.some(p=>Number.isFinite(p.cloud))?"Cached hourly forecast":"Forecast unavailable", "Timer only · no camera control"].filter(Boolean).join("   ·   "):
-                "Nashville sample   ·   Simulated skyline and weather   ·   Times in CST   ·   Preview saves stay separate")
+                studio.site+"   ·   "+studio.day+"   ·   Simulated skyline and weather   ·   Times in CST   ·   Preview saves stay separate")
             color:studio.notice?App.Palette.accent:App.Palette.muted
         }
     }

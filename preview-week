@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+umask 077
+unset OMANOVA_IMAGING_STATE OMANOVA_WATCH_LIVE OMANOVA_WATCH_REPLAY OMANOVA_SESSION_TRIAL
+export OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+export OMANOVA_WEEK="$PWD/.preview/week" OMANOVA_IMAGING_PREVIEW="$PWD/.preview/week/studio"
+export HOME="$OMANOVA_WEEK/home"
+export XDG_DATA_HOME="$HOME/data" XDG_STATE_HOME="$HOME/state" XDG_CACHE_HOME="$HOME/cache" XDG_CONFIG_HOME="$HOME/config"
+export OMANOVA_PHOTO_FOLDER="$HOME/Pictures" OMANOVA_IMAGING_AUDIO="$XDG_RUNTIME_DIR"
+mkdir -p "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$OMANOVA_IMAGING_PREVIEW" "$OMANOVA_PHOTO_FOLDER" "$OMANOVA_WEEK/exports"
+.venv/bin/python observatory/week/week.py "$OMANOVA_WEEK/week.json"
+.venv/bin/python observatory/imaging/sample.py "$OMANOVA_IMAGING_PREVIEW/night.json"
+exec ./preview-settings

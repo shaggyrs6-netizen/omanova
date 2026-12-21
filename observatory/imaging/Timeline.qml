@@ -11,7 +11,7 @@ Item {
     readonly property real plot_right:width-30
     readonly property real plot_top:compact?10:72
     readonly property real plot_bottom:height-(compact?28:156)
-    readonly property real maxAlt:studio.live?90:studio.target.id==="M42"?60:90
+    readonly property real maxAlt:studio.live||studio.nightData?.siteId?.startsWith("week-")?90:studio.target.id==="M42"?60:90
     readonly property int count: samples.length-1
     readonly property real unit:(plot_right-plot_left)/count
     readonly property int from:studio.start

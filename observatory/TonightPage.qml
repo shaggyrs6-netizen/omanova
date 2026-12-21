@@ -7,6 +7,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: page
     required property var sky
+    property string weekHint:""
     required property var night
     property bool canAddToNight: false
     signal addToNight(string key)
@@ -39,6 +40,11 @@ ColumnLayout {
     signal showHorizon()
     signal plan()
     signal navigate(string key)
+    App.MissionAction {
+        visible:!!page.weekHint
+        Layout.fillWidth:true;Layout.leftMargin:18;Layout.rightMargin:18
+        text:page.weekHint;onClicked:page.navigate("week")
+    }
     TonightInstruments {
         Layout.fillWidth: true
         Layout.leftMargin: page.width < 500 ? 8 : 22
