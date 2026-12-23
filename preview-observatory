@@ -105,6 +105,7 @@ export OMASKY_AURORA="$XDG_RUNTIME_DIR/aurora.json" OMASKY_AURORA_TOOL="$PWD" OM
 if [[ $fixture == 0 ]]; then export OMASKY_AURORA_MODE=live; else export OMASKY_AURORA_MODE=fixture; fi
 export OMASKY_DARK_SITES="$PWD/observatory/dark-sites/sites.json" OMASKY_DARK_SITES_EMBEDDED=1
 export OMASKY_LOG_STATE="$data/observing-log" OMASKY_LOG_TOOL="$PWD" OMASKY_LOG_EMBEDDED=1
+if [[ $settings_trial == 1 && ${OMANOVA_UNIVERSE:-} == 1 ]]; then export OMASKY_LOG_STATE="$PWD/.preview/universe/observing-log"; fi
 # Persistent trip data is separate from active observing settings and the log.
 if [[ $fixture == 0 ]]; then
     trip_state="${XDG_DATA_HOME:-$HOME/.local/share}/omanova-trips"

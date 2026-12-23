@@ -89,20 +89,20 @@ Rectangle {
             x: bar.compact ? 6 : 12
             width: bar.width - 2*x
             Repeater {
-                model: [["overview","Tonight","dashboard"],["week","The Week Ahead","event"],["panorama","Horizon View","panorama"],["conditions","Conditions","partly_cloudy_night"],["star-chart","Sky Atlas","stars"],["moon","Astronomy","planet"],["orbit","Orbit","public"],["following","Launches","rocket_launch"],["events","Events","event"],["","OBSERVING",""],["my-night","My Night","checklist"],["imaging","Imaging","photo_camera"],["trips","My Horizon","landscape"],["equipment","Equipment","camera"],["log","Observing log","book"]]
+                model: [["overview","Tonight","dashboard"],["week","The Week Ahead","event"],["panorama","Horizon View","panorama"],["conditions","Conditions","partly_cloudy_night"],["star-chart","Sky Atlas","stars"],["moon","Astronomy","planet"],["orbit","Orbit","public"],["following","Launches","rocket_launch"],["events","Events","event"],["","OBSERVING",""],["my-night","My Night","checklist"],["imaging","Imaging","photo_camera"],["trips","My Horizon","landscape"],["equipment","Equipment","camera"],["universe","My Universe","public"],["log","Observing log","book"]]
                 Entry {
                     required property var modelData
                     readonly property string key: modelData[0]
                     height: key ? 42 : 32
                     enabled: !!key
-                    visible: key==="week" ? bar.host.weekTrial : key==="imaging" ? bar.host.imagingEnabled : !Nav.page(key)?.extended || bar.host.extendedPages
+                    visible: key==="universe" ? bar.host.universeTrial : key==="week" ? bar.host.weekTrial : key==="imaging" ? bar.host.imagingEnabled : !Nav.page(key)?.extended || bar.host.extendedPages
                     text: key ? modelData[1] : ""; glyph: modelData[2]
                     chosen: bar.panorama ? key === "panorama" : (key==="moon" && bar.host.astronomy) || (key==="star-chart" && bar.host.atlas) || (key==="following" && bar.host.missions) || (key==="orbit" && bar.host.tracking) || bar.host.pageId === key
                     onClicked: bar.choose(key)
                     Text { visible: !parent.key && !bar.compact; x: 13; anchors.verticalCenter: parent.verticalCenter; text:"OBSERVING"; font.letterSpacing: 1.5; font.pixelSize: 11; color: bar.host.muted }
                 }
             }
-            Item { height: Math.max(8, bar.height - 79 - 536 - 142 - (bar.host.weekTrial ? 42 : 0) - (bar.host.imagingEnabled ? 42 : 0)) }
+            Item { height: Math.max(8, bar.height - (bar.host.universeTrial ? 42 : 0) - 79 - 536 - 142 - (bar.host.weekTrial ? 42 : 0) - (bar.host.imagingEnabled ? 42 : 0)) }
             Entry { text: "All tools"; glyph: "apps"; onClicked: tools.open() }
             Entry { text: "Field Mode"; glyph: "nightlight"; visible: bar.host.extendedPages; onClicked: bar.choose("session") }
             Entry { text: "Settings"; glyph: "settings"; chosen: bar.host.pageId === "settings"; visible: bar.host.extendedPages; onClicked: bar.choose("settings") }

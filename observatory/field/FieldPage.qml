@@ -120,6 +120,7 @@ Item {
  readonly property string runtime:Quickshell.env("OMANOVA_FIELD_RUNTIME")
  readonly property bool old: !!dataSet && !(
   clock >= Date.parse(dataSet.generated) && clock - Date.parse(dataSet.generated) < 7200000)
+ function findPassport(key) {search.text=key;focusSearch()}
  function focusSearch() {
   scroll.contentItem.contentY = 0
   search.forceActiveFocus(Qt.ShortcutFocusReason)

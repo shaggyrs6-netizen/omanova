@@ -1,0 +1,36 @@
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const vm = require("node:vm")
+const fs = require("node:fs")
+const u = {}
+vm.runInNewContext(fs.readFileSync("observatory/universe/History.js","utf8"),u)
+const [catalogue, entries] = JSON.parse(require("node:child_process").execFileSync(
+    "python3",["-B","-c","from observatory.universe.sample import catalogue,journal;import json;c=catalogue();print(json.dumps([c,journal(c)]))"]))
+const all = u.history(entries,catalogue)
+const year = u.scope(all,"","2026")
+test("Passport counts distinct observations across nights and sites",()=>{
+    const s=u.summary(year)
+    assert.equal(s.objects.length,126)
+    assert.equal(s.nights,47)
+    assert.equal(s.sites.length,8)
+    assert.equal(s.objects.filter(e=>e.group==="Messier").length,38)
+    assert.equal(u.scope(all,"","2025").length,5)
+    assert.equal(u.summary(u.scope(year,"Home","")).sites.length,1)
+    assert.equal(u.summary(u.scope(all,"","2000")).objects.length,0)
+})
+test("First sightings and patches are chronological, including repeat visits",()=>{
+    assert.equal(all.filter(e=>e.first).length,u.summary(all).objects.length)
+    assert.equal(u.awards(year)[2].earned.date,"2026-12-19")
+    assert.equal(u.awards([]).some(a=>a.earned),false)
+    assert.equal(u.awards(year)[7].earned,null)
+    assert.equal(u.awards(year,{[year[0].id]:"photo.png"})[7].earned.id,year[0].id)
+    const galaxy=year.find(e=>e.kind==="Galaxy")
+    assert.equal(u.awards(Array(6).fill(galaxy))[2].count,1)
+})
+test("Match unambiguous records and preserve personal names",()=>{
+    assert.equal(u.match(" m 31 ",catalogue).key,"M31")
+    assert.equal(u.match("A",[{key:"1",name:"A"},{key:"2",name:"A"}]),null)
+    const r=u.history([{seen:"Mystery trail",observed:"2026-12-22T20:00:00Z"}],catalogue)[0]
+    assert.equal(r.title,"Mystery trail")
+    assert.equal(r.group,"Other")
+})

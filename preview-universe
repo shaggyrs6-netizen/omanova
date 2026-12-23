@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -P -- "$(dirname -- "$0")"
+umask 077
+export OMANOVA_UNIVERSE=1 PYTHONDONTWRITEBYTECODE=1
+unset OMANOVA_WEEK_LIVE OMANOVA_WEEK_COPY OMANOVA_WALLPAPER_FIXTURE_HELPER OMANOVA_THEME_TRIAL OMANOVA_DESIGN_TRIAL
+.venv/bin/python observatory/universe/sample.py
+exec ./preview-week

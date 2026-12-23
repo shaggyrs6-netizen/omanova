@@ -9,6 +9,7 @@ import "./equipment" as EquipmentPages
 import "./calendar" as CalendarPages
 import "./offline" as OfflinePages
 import "./week" as Week
+import "./universe" as Universe
 import "./watch" as Watch
 import "./imaging" as Imaging
 import "./my_night" as MyNightPages
@@ -37,6 +38,7 @@ ShellRoot {
     readonly property bool settingsTrial: Quickshell.env("OMASKY_SETTINGS_PREVIEW") === "1" && stateModel.fixture
     readonly property bool designTrial: settingsTrial && Quickshell.env("OMANOVA_DESIGN_TRIAL")==="1"
     readonly property bool sessionTrial: settingsTrial && Quickshell.env("OMANOVA_SESSION_TRIAL")==="1"
+    readonly property bool universeTrial: settingsTrial && Quickshell.env("OMANOVA_UNIVERSE")==="1"
     readonly property bool weekCopy: Quickshell.env("OMANOVA_WEEK_COPY")==="1"
     readonly property bool weekLive: !sky.fixture && Quickshell.env("OMANOVA_WEEK_LIVE")==="1"
     readonly property bool weekTrial: (settingsTrial || weekCopy) && !!Quickshell.env("OMANOVA_WEEK")
@@ -76,7 +78,7 @@ ShellRoot {
 
     FloatingWindow {
         id: window
-        title: shell.weekTrial ? "OMANOVA · The Week Ahead 0.6.0 preview" : shell.watchTrial ? "OMANOVA · Orbital Watch 0.5.0 preview" : shell.imagingTrial ? "OMANOVA · Imaging Studio 0.4.0 preview" : shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
+        title: shell.universeTrial ? "OMANOVA · My Universe 0.7.0 preview" : shell.weekTrial ? "OMANOVA · The Week Ahead 0.6.0 preview" : shell.watchTrial ? "OMANOVA · Orbital Watch 0.5.0 preview" : shell.imagingTrial ? "OMANOVA · Imaging Studio 0.4.0 preview" : shell.designTrial ? "OMANOVA · Mission Control 0.2.0 preview" : shell.sessionTrial ? "OMANOVA · Plan My Night preview" : "OMANOVA Observatory · " + (shell.settingsTrial ? (Quickshell.env("OMANOVA_THEME_TRIAL")==="1" ? "Theme preview" : "Settings preview") : sky.fixture ? "Fixture preview" : "Live data")
         color: (ui.pageId === "overview" || ui.pageId === "orbit") && !App.Palette.themed ? "#060e19" : App.Palette.background
         implicitWidth: shell.watchTrial || shell.imagingTrial ? 1450 : 1100
         implicitHeight: shell.watchTrial || shell.imagingTrial ? 910 : 760
@@ -156,7 +158,8 @@ ShellRoot {
             property bool panorama: false
             readonly property bool imagingEnabled: shell.imagingTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_IMAGING_STATE"))
             readonly property bool weekTrial:shell.weekTrial || shell.weekLive
-            property string pageId: shell.weekTrial ? "week" : shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
+            readonly property bool universeTrial:shell.universeTrial
+            property string pageId: universeTrial ? "universe" : shell.weekTrial ? "week" : shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
@@ -168,7 +171,7 @@ ShellRoot {
             readonly property var remaining: sectionPages.filter(p=>!shortcuts.includes(p.id))
             readonly property bool missions: ["following","trains","plumes"].includes(pageId)
             readonly property bool showingPlanets: pageId === "planets"
-            readonly property bool ownScroll: pageId==="week" || (shell.watchEnabled && pageId==="watchlist") || ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
+            readonly property bool ownScroll: pageId==="universe" || pageId==="week" || (shell.watchEnabled && pageId==="watchlist") || ["imaging", "planets", "trips", "following", "equipment", "calendar", "offline", "my-night", "sites", "sky-finder", "log", "star-chart", "live-orbit", "polar", "transits"].includes(pageId)
             NightContext { id: nightModel; skyModel: sky }
             function windowMatchesNight(window) {
                 return nightModel.current && nightModel.source === "active" && !!window &&
@@ -213,7 +216,7 @@ ShellRoot {
                 return value === null ? "Unavailable" : value + suffix
             }
             function navigate(id) {
-                if (!(id==="week" && weekTrial) && !(id==="imaging" && imagingEnabled) && !Navigation.available(extendedPages).some(p => p.id === id)) return false
+                if (!(id==="universe" && universeTrial) && !(id==="week" && weekTrial) && !(id==="imaging" && imagingEnabled) && !Navigation.available(extendedPages).some(p => p.id === id)) return false
                 if (extraPages.visible) extraPages.close()
                 nightPicker.editing = false
                 panorama = false
@@ -390,7 +393,7 @@ ShellRoot {
                     Copy {
                         id: missionTitle
                         Accessible.role:Accessible.Heading
-                        text: ui.pageId==="week" ? "The Week Ahead" : shell.watchEnabled && ui.pageId==="watchlist" ? "Orbital Watch" : ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
+                        text: ui.pageId==="universe" ? "My Universe" : ui.pageId==="week" ? "The Week Ahead" : shell.watchEnabled && ui.pageId==="watchlist" ? "Orbital Watch" : ui.pageId==="imaging" ? "Imaging Studio" : ui.panorama ? "Horizon View" : ui.atlas ? "Sky Atlas" : ui.astronomy ? "Astronomy" : ui.tracking ? "Orbit" : ui.missions ? "Launches" : ui.pageId==="equipment" ? "Equipment" : ui.pageId==="trips" ? "Trip Planner" : ui.pageId === "overview" ? "Tonight" : Navigation.page(ui.pageId)?.label || ""
                         font.pixelSize: ui.width < 760 ? 18 : 28
                         font.bold: true
                         Layout.preferredWidth: Math.ceil(titleMetrics.width)+6
@@ -400,7 +403,7 @@ ShellRoot {
                         maximumLineCount: 1; elide: Text.ElideRight
                     }
                     Tag {
-                        text: shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
+                        text: ui.pageId==="universe" ? "Sample data" : shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
                         padding: 6
                         Rectangle { anchors.fill:parent; color:"transparent"; border.color:ui.line; radius:6 }
                         color: ui.snapshotStale ? ui.amber : ui.muted
@@ -436,6 +439,14 @@ ShellRoot {
                         font.family: "monospace"; font.pixelSize: 15
                     }
                     App.MissionAction {
+                        visible:ui.pageId==="universe";text:(universeLoader.item?.place||"All locations")+"  ▾"
+                        onClicked:universeLoader.item.choosePlace()
+                    }
+                    App.MissionAction {
+                        visible:ui.pageId==="universe";text:(universeLoader.item?.year||"All years")+"  ▾"
+                        onClicked:universeLoader.item.chooseYear()
+                    }
+                    App.MissionAction {
                         visible:ui.pageId==="week"
                         text:weekLoader.item?.siteLabel??"Mt Juliet, TN"
                         onClicked:weekLoader.item.changeSite()
@@ -455,7 +466,7 @@ ShellRoot {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 22; Layout.rightMargin: Layout.leftMargin
-                    visible: ui.pageId !== "overview" && ui.pageId !== "imaging" && ui.pageId !== "week"
+                    visible: ui.pageId !== "overview" && ui.pageId !== "imaging" && ui.pageId !== "week" && ui.pageId !== "universe"
                     readonly property bool useMenu: width < threshold && ui.sectionPages.length>1
                     readonly property int threshold:ui.astronomy || ui.sectionId==="plan" ? 790 : ui.sectionId==="settings" || ui.sectionId==="tonight" ? 420 : 710
                     id: sectionBar
@@ -551,6 +562,24 @@ ShellRoot {
                     Layout.bottomMargin: 4
                     visible: editing
                     context: nightModel
+                }
+                Loader {
+                    id:universeLoader
+                    active:ui.universeTrial
+                    visible:ui.pageId==="universe"
+                    Layout.fillWidth:true; Layout.fillHeight:true
+                    sourceComponent:Component {
+                        Universe.UniversePage {
+                            onRecordTarget:name=>ui.startObservation({name:name,place:universeLoader.item.place||"Home"})
+                            onOpenLog:key=>{
+                                ui.navigate("log")
+                                const log=logLoader.item?.logPage
+                                if(log&&!log.dirty){log.composing=false;log.selectedId=key}
+                            }
+                            onFindTarget:key=>{ui.navigate("sky-finder");Qt.callLater(()=>finderLoader.item?.findPassport(key))}
+                            onAddTarget:key=>ui.addToNight("target",key)
+                        }
+                    }
                 }
                 Loader {
                     id:weekLoader
