@@ -75,14 +75,31 @@ Item {
         sheet.item.grabToImage(r=>tell(r.saveToFile(dir+"/"+name)?("Review saved in "+dir):"Export failed"))
     }
     function tell(text){notice=text;timeout.restart()}
+    function showPatches(){gallery.open()}
     function choosePlace(){places.open()}
     function chooseYear(){years.open()}
     FileView {
         path:universe.live?Quickshell.env("OMANOVA_PASSPORT"):universe.dir+"/passport.json"
         onLoaded:{const data=JSON.parse(text());universe.items=data.items;universe.demoPins=data.sites}
     }
+    readonly property bool journalReady:!live||journalInit.ready
+    // FileView cannot follow a file created later in a missing directory.
+    // The log tool uses the same lock as the editor and never replaces an existing log.
+    Process {
+        id:journalInit
+        readonly property string tool:Quickshell.env("OMASKY_LOG_TOOL")
+        property bool ready:false
+        command:[tool+"/.venv/bin/python",tool+"/observatory/observing-log/observing_log.py",universe.dir,"init"]
+        environment:({"OPENBLAS_NUM_THREADS":"1"})
+        Component.onCompleted:if(universe.live && universe.dir && tool)running=true
+        onExited:code=>{
+            ready=code===0
+            if(!ready)universe.tell("Observing log unavailable")
+        }
+    }
     FileView {
-        path:universe.dir+"/observations.json";watchChanges:true
+        path:universe.journalReady?universe.dir+"/observations.json":""
+        watchChanges:true
         onFileChanged:reload()
         printErrors:false
         onLoaded:{
@@ -149,20 +166,23 @@ Item {
         }
     }
     onTabChanged:scroll.contentItem.contentY=0
-    Component {id:overview;Overview {modelRoot:universe;onViewBadges:gallery.open()}}
-    Component {id:passport;Passport {modelRoot:universe;onViewBadges:gallery.open()}}
-    Component {id:journey;Journey {modelRoot:universe;onViewBadges:gallery.open()}}
+    Component {id:overview;Overview {modelRoot:universe;onViewBadges:universe.showPatches()}}
+    Component {id:passport;Passport {modelRoot:universe;onViewBadges:universe.showPatches()}}
+    Component {id:journey;Journey {modelRoot:universe;onViewBadges:universe.showPatches()}}
     Popup {
-        id:gallery;parent:Overlay.overlay;anchors.centerIn:parent;modal:true;focus:true
+        id:gallery
+        property bool exporting:false
+        closePolicy:exporting?Popup.NoAutoClose:Popup.CloseOnEscape|Popup.CloseOnPressOutside
+        parent:Overlay.overlay;anchors.centerIn:parent;modal:true;focus:true
         width:Math.min(1060,parent.width-48);height:Math.min(820,parent.height-50);padding:18
         background:Rectangle {color:App.Palette.background;radius:14;border.color:App.Palette.border}
         contentItem:ColumnLayout {
             RowLayout {
                 Text {text:"Mission patches   ·   "+universe.badges.filter(b=>b.earned).length+" / "+universe.badges.length;color:universe.ink;font.bold:true;font.pixelSize:universe.titleSize;Layout.fillWidth:true}
-                App.MissionAction {text:"Close";onClicked:gallery.close()}
+                App.MissionAction {text:"Close";enabled:!gallery.exporting;onClicked:gallery.close()}
             }
             GridView {
-                id:awards;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;model:universe.badges
+                id:awards;interactive:!gallery.exporting;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;model:universe.badges
                 cellWidth:width/(width>880?4:3);cellHeight:248
                 ScrollBar.vertical:ScrollBar {}
                 delegate:Button {
@@ -178,10 +198,21 @@ Item {
                         Text {Layout.alignment:Qt.AlignHCenter;text:award.modelData.earned?"Save patch PNG":award.modelData.count+" / "+award.modelData.goal;color:universe.cyan;font.pixelSize:14}
                     }
                     onClicked:{
-                        if(!modelData.earned)return
+                        if(!modelData.earned||gallery.exporting)return
                         const name=modelData.name.replace(/ /g,"-")+".png"
-                        badge.grabToImage(r=>universe.tell(r.saveToFile(universe.dir+"/"+name)?"Saved "+name+" in "+universe.dir:"Patch export failed"),Qt.size(306,306))
-                        gallery.close()
+                        // Keep the image in the scene until the asynchronous grab finishes.
+                        gallery.exporting=true
+                        const started=badge.status===Image.Ready && badge.grabToImage(result=>{
+                            const saved=result.saveToFile(universe.dir+"/"+name)
+                            gallery.exporting=false
+                            gallery.close()
+                            universe.tell(saved?"Saved "+name+" in "+universe.dir:"Patch export failed")
+                        },Qt.size(306,306))
+                        if(!started){
+                            gallery.exporting=false
+                            gallery.close()
+                            universe.tell("Patch image unavailable. Try again.")
+                        }
                     }
                 }
             }
