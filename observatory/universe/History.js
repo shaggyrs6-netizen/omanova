@@ -52,3 +52,15 @@ function awards(rows,photos={}){
         return {id,name,rule,goal,count:values.size,earned}
     })
 }
+
+function records(data){
+    if(data.schema!==1||!Array.isArray(data.entries))throw Error("Unknown journal format")
+    return data.entries.filter(e=>e&&typeof e.id==="string"&&typeof e.seen==="string"&&e.seen.trim()
+        &&typeof e.observed==="string"&&Number.isFinite(Date.parse(e.observed))&&typeof e.place==="string"
+        &&!/^Field (trial|Mode) · Missed/.test(e.notes||""))
+}
+function mappable(profiles){
+    return profiles.filter(p=>p&&typeof p.name==="string"&&p.name.trim()
+        &&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90)
+        .map(p=>({name:p.name,x:(p.lon+180)/360,y:(90-p.lat)/180}))
+}

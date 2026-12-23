@@ -158,8 +158,8 @@ ShellRoot {
             property bool panorama: false
             readonly property bool imagingEnabled: shell.imagingTrial || (!sky.fixture && !!Quickshell.env("OMANOVA_IMAGING_STATE"))
             readonly property bool weekTrial:shell.weekTrial || shell.weekLive
-            readonly property bool universeTrial:shell.universeTrial
-            property string pageId: universeTrial ? "universe" : shell.weekTrial ? "week" : shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
+            readonly property bool universeTrial:shell.universeTrial || shell.weekLive
+            property string pageId: shell.universeTrial ? "universe" : shell.weekTrial ? "week" : shell.watchTrial ? "watchlist" : shell.imagingTrial ? "imaging" : shell.settingsTrial && !shell.designTrial ? "settings" : "overview"
             readonly property int screenIndex: Navigation.page(pageId)?.legacy ?? 0
             readonly property string sectionId: Navigation.section(pageId)
             readonly property var sectionPages: Navigation.sectionPages(sectionId, extendedPages)
@@ -403,7 +403,7 @@ ShellRoot {
                         maximumLineCount: 1; elide: Text.ElideRight
                     }
                     Tag {
-                        text: ui.pageId==="universe" ? "Sample data" : shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
+                        text: ui.pageId==="universe" ? (shell.universeTrial?"Sample data":"Local log") : shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
                         padding: 6
                         Rectangle { anchors.fill:parent; color:"transparent"; border.color:ui.line; radius:6 }
                         color: ui.snapshotStale ? ui.amber : ui.muted
@@ -570,7 +570,9 @@ ShellRoot {
                     Layout.fillWidth:true; Layout.fillHeight:true
                     sourceComponent:Component {
                         Universe.UniversePage {
-                            onRecordTarget:name=>ui.startObservation({name:name,place:universeLoader.item.place||"Home"})
+                            live:shell.weekLive
+                            profiles:live ? (sky.data?.settings?.profiles||[]) : []
+                            onRecordTarget:name=>ui.startObservation({name:name,place:universeLoader.item.place||(shell.weekLive?sky.data?.place?.name:"Home")})
                             onOpenLog:key=>{
                                 ui.navigate("log")
                                 const log=logLoader.item?.logPage
@@ -1104,6 +1106,10 @@ ShellRoot {
             }
             function freshness(): string {
                 return JSON.stringify({stale:sky.snapshotStale, planningStale:sky.plannerStale, next:sky.nextOpportunity?.id||null, verdict:ui.verdict, picks:ui.pageId==="overview"?(ui.screenItem?.picks?.length??0):null, mismatch:sky.runtimeMismatch})
+            }
+            function universeStatus(): string {
+                const u=universeLoader.item
+                return JSON.stringify({live:!!u?.live,targets:u?.items.length,sites:u?.pins.length,entries:u?.log.length,objects:u?.stats.objects.length,earned:u?.badges.filter(b=>b.earned).length})
             }
             function weekStatus(): string {
                 const w=weekLoader.item

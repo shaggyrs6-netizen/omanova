@@ -22,3 +22,12 @@ date written in each observation. First sightings use the whole journal.
 The sky backdrop, location map, object art and embroidered patches are
 illustrations. Many catalogue cards use a labelled background. Map pins
 are fictional. This preview does not read the installed observing journal.
+
+## Installed mode
+
+The live launcher requests only the object catalogue. It never seeds the log.
+My Universe reads the existing local journal, uses saved profile coordinates
+on the offline world map and defaults to all years. A saved location alone
+does not count as a visit. Place names without saved coordinates remain
+filterable in history. Missed Field Mode attempts do not count. Favourites,
+image links and PNG exports are separate files in the observing-log directory.

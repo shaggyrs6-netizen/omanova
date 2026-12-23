@@ -12,7 +12,7 @@ ColumnLayout {
     Dialogs.FileDialog {
         id:photoPicker
         property string entryId
-        title:"Link a local photo to this sample observation"
+        title:"Link a local photo to this observation"
         nameFilters:["Photos (*.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG)"]
         onAccepted:{
             if(selectedFile.toString().startsWith("file:///"))u.attach(entryId,selectedFile.toString())
@@ -39,11 +39,13 @@ ColumnLayout {
         Flickable {
             id:map;anchors.fill:parent;clip:true;contentWidth:width*page.zoom;contentHeight:height*page.zoom;boundsBehavior:Flickable.StopAtBounds
             Image {
-                width:map.contentWidth;height:map.contentHeight;source:"art/atlas.png"
-                sourceClipRect:Qt.rect(0,498,1586,494);fillMode:Image.Stretch
+                x:u.live&&!page.wide?map.width*.30:0
+                width:map.contentWidth-x;height:map.contentHeight
+                source:u.live?"../../mission-control/assets/earth.jpg":"art/atlas.png"
+                sourceClipRect:u.live?Qt.rect(0,0,0,0):Qt.rect(0,498,1586,494);fillMode:Image.Stretch
                 Rectangle {anchors.fill:parent;color:"#3610243a"}
-                Txt {x:parent.width*.796;y:parent.height*.37;text:"Knoxville";color:"white";font.bold:true;style:Text.Outline;styleColor:"#061829"}
-                Txt {visible:page.wide;x:parent.width*.15;y:parent.height*.21;text:"Nashville";color:"white";font.bold:true;style:Text.Outline;styleColor:"#061829"}
+                Txt {visible:!u.live;x:parent.width*.796;y:parent.height*.37;text:"Knoxville";color:"white";font.bold:true;style:Text.Outline;styleColor:"#061829"}
+                Txt {visible:page.wide&&!u.live;x:parent.width*.15;y:parent.height*.21;text:"Nashville";color:"white";font.bold:true;style:Text.Outline;styleColor:"#061829"}
                 Rectangle {
                     anchors.fill:parent;visible:!page.wide
                     gradient:Gradient {orientation:Gradient.Horizontal;GradientStop{position:0;color:"#fa07121f"}GradientStop{position:.23;color:"#d5081626"}GradientStop{position:.57;color:"transparent"}}
@@ -55,10 +57,10 @@ ColumnLayout {
                         required property string modelData
                         required property int index
                         readonly property var entries:u.journal.filter(row=>row.place===modelData)
-                        readonly property bool activeSite:page.e?.place===modelData
-                        visible:entries.length>0;z:activeSite?3:1
-                        x:parent.width*page.positions[index][0]-width/2
-                        y:parent.height*page.positions[index][1]-height*.78
+                        readonly property bool activeSite:(page.e?.place||u.place||u.pins[0])===modelData
+                        visible:u.live||entries.length>0;z:activeSite?3:1
+                        x:parent.width*(u.live?u.sites[index].x:page.positions[index][0])-width/2
+                        y:parent.height*(u.live?u.sites[index].y:page.positions[index][1])-height*.78
                         width:activeSite?50:39;height:width
                         Accessible.name:modelData+" · "+entries.length+" observations"
                         background:Item {}
@@ -76,7 +78,7 @@ ColumnLayout {
                             width:pinName.implicitWidth+20;height:30;radius:7;color:"#e5091727";border.color:marker.activeSite?u.cyan:App.Palette.border
                             Txt {id:pinName;anchors.centerIn:parent;text:marker.modelData;font.bold:true;color:"white"}
                         }
-                        onClicked:{u.selected=entries[0].id;page.wide=false;page.zoom=1;map.contentX=0;map.contentY=0}
+                        onClicked:{if(entries.length)u.selected=entries[0].id;else {u.place=modelData;u.selected="";u.starsOnly=false;}page.wide=false;page.zoom=1;map.contentX=0;map.contentY=0}
                     }
                 }
             }
@@ -84,8 +86,8 @@ ColumnLayout {
         Column {
             visible:!page.wide;x:u.slim?20:34;anchors.verticalCenter:parent.verticalCenter;spacing:u.slim?9:17
             Txt {text:"OBSERVING HISTORY";color:u.cyan;font.bold:true;font.letterSpacing:2}
-            Title {text:u.stats.nights+" nights";font.pixelSize:u.slim?36:53;color:"white"}
-            Txt {text:u.stats.sites.length+" locations    ·    "+u.stats.objects.length+" objects";font.pixelSize:u.size+2;color:"white"}
+            Title {text:u.stats.nights+(u.stats.nights===1?" night":" nights");font.pixelSize:u.slim?36:53;color:"white"}
+            Txt {text:u.live?u.pins.length+" saved · "+u.stats.sites.length+" visited":u.stats.sites.length+" locations    ·    "+u.stats.objects.length+" objects";font.pixelSize:u.size+2;color:"white"}
             App.MissionAction {text:"View full map   ↗";onClicked:page.wide=true}
         }
         App.MissionAction {visible:page.wide;x:12;y:12;text:"Back to journal";onClicked:{page.wide=false;page.zoom=1;map.contentX=0;map.contentY=0}}
@@ -94,7 +96,7 @@ ColumnLayout {
             App.MissionAction {text:"+";Accessible.name:"Zoom in";enabled:page.zoom<3;onClicked:{page.wide=true;page.scaleBy(1.5)}}
             App.MissionAction {text:"−";Accessible.name:"Zoom out";enabled:page.zoom>1;onClicked:page.scaleBy(1/1.5)}
         }
-        Txt {anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.rightMargin:74;anchors.bottomMargin:12;text:"Illustrative map";color:"white";font.pixelSize:13;style:Text.Outline;styleColor:"#061425"}
+        Txt {anchors.right:parent.right;anchors.bottom:parent.bottom;anchors.rightMargin:74;anchors.bottomMargin:12;text:u.live?"Saved locations · offline map":"Illustrative map";color:"white";font.pixelSize:13;style:Text.Outline;styleColor:"#061425"}
     }
     RowLayout {
         visible:!page.wide;Layout.fillHeight:true;Layout.preferredHeight:page.height*.55;spacing:u.gap
@@ -103,6 +105,11 @@ ColumnLayout {
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:u.gap;spacing:12
                 Title {text:"Night by night"}
+                Txt {
+                    Layout.fillWidth:true;visible:!u.journal.length
+                    wrapMode:Text.Wrap;color:u.muted
+                    text:u.starsOnly?"Star an observation to see it here.":u.log.length?"Try another year or location.":"Choose a target in the passport and log your first sighting. Your nights will appear here."
+                }
                 ListView {
                     id:list;Layout.fillWidth:true;Layout.fillHeight:true;clip:true
                     model:u.journal;spacing:9
@@ -137,7 +144,11 @@ ColumnLayout {
         }
         Panel {
             Layout.fillHeight:true;Layout.fillWidth:true;Layout.preferredWidth:665
-            Title {visible:!page.e;anchors.centerIn:parent;text:u.starsOnly?"Star a favourite observation":"No observations here";font.pixelSize:u.size}
+            Column {
+                visible:!page.e;anchors.centerIn:parent;spacing:14
+                Title {text:u.starsOnly?"No favourites here":"No observations here";font.pixelSize:u.size}
+                App.MissionAction {text:u.starsOnly?"Show all observations":"Explore the passport";onClicked:{if(u.starsOnly)u.starsOnly=false;else u.tab=1}}
+            }
             GridLayout {
                 visible:!!page.e;columns:2
                 anchors.fill:parent;anchors.margins:u.gap;columnSpacing:u.gap
@@ -169,7 +180,7 @@ ColumnLayout {
                             Txt {visible:!!page.e?.first;Layout.fillWidth:true;text:"★  First sighting";color:u.gold;font.bold:true}
                             Txt {Layout.fillWidth:true;text:page.e?.kit||"Kit unspecified"}
                         }
-                        Patch {visible:!u.slim&&!!page.e?.first;Layout.preferredHeight:95;Layout.preferredWidth:95;number:page.e?.kind==="Galaxy"?2:page.e?.key==="ISS"?1:page.e?.key==="Saturn"?10:0}
+                        Patch {visible:!u.slim&&!!page.e?.first&&!!u.badges[number]?.earned;Layout.preferredHeight:95;Layout.preferredWidth:95;number:page.e?.kind==="Galaxy"?2:page.e?.key==="ISS"?1:page.e?.key==="Saturn"?10:0}
                     }
                     Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;maximumLineCount:4;text:page.e?.notes??"";font.italic:true;font.pixelSize:u.size+1}
                     Item {Layout.fillHeight:true}

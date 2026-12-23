@@ -83,9 +83,9 @@ ColumnLayout {
             Column {
                 spacing:-6
                 Heading {text:u.stats.objects.length;font.pixelSize:Math.min(sky.height*.265,sky.width*.10);color:"#f3f7ff"}
-                Heading {text:"objects seen";font.pixelSize:Math.min(sky.height*.095,sky.width*.033);color:"#f3f7ff"}
+                Heading {text:u.stats.objects.length===1?"object seen":"objects seen";font.pixelSize:Math.min(sky.height*.095,sky.width*.033);color:"#f3f7ff"}
             }
-            Caption {text:u.stats.nights+" nights    ·    "+u.stats.sites.length+" locations";color:"white";font.pixelSize:u.size+2}
+            Caption {text:u.stats.nights+(u.stats.nights===1?" night":" nights")+"    ·    "+u.stats.sites.length+(u.stats.sites.length===1?" location":" locations");color:"white";font.pixelSize:u.size+2}
             App.MissionAction {primary:true;text:page.expanded?"Show highlights":"Explore sky map";onClicked:page.expanded=!page.expanded}
         }
         Caption {anchors.bottom:parent.bottom;anchors.right:parent.right;anchors.margins:18;color:"white";text:page.expanded?"Messier · RA / Dec    ·    Select a point":"●  Seen       ○  To discover"}
@@ -96,26 +96,26 @@ ColumnLayout {
             Layout.fillWidth:true;Layout.preferredWidth:550;Layout.fillHeight:true
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:u.gap;spacing:14
-                Heading {text:"Recent discoveries"}
+                Heading {text:u.rows.length?"Recent discoveries":"Explore the passport"}
                 RowLayout {
                     spacing:10;Layout.fillHeight:true;Layout.fillWidth:true
                     Repeater {
-                        model:u.stats.objects.slice(0,3)
+                        model:u.rows.length?u.stats.objects.slice(0,3):u.items.slice(0,3).map(t=>Object.assign({},t,{title:t.name}))
                         Button {
                             id:obj;required property var modelData
                             Layout.fillWidth:true;Layout.fillHeight:true;Layout.preferredWidth:150;Layout.minimumWidth:0;padding:0
                             Accessible.name:modelData.title
-                            onClicked:u.jump(modelData)
+                            onClicked:modelData.id?u.jump(modelData):u.inspect(modelData.key)
                             background:Rectangle {color:"transparent";border.color:obj.visualFocus||obj.hovered?u.cyan:"transparent";radius:6}
                             contentItem:ColumnLayout {
                                 spacing:7
                                 Picture {subject:obj.modelData;Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0}
                                 Caption {Layout.fillWidth:true;text:obj.modelData.title;color:u.ink;font.bold:true}
-                                Caption {Layout.fillWidth:true;text:u.dateLabel(obj.modelData.date,"d MMM")}
+                                Caption {Layout.fillWidth:true;text:obj.modelData.id?u.dateLabel(obj.modelData.date,"d MMM"):obj.modelData.key+"  ·  View target"}
                             }
                         }
                     }
-                    Caption {visible:!u.rows.length;Layout.fillWidth:true;text:"No entries here. Try another location or year."}
+
                 }
             }
         }

@@ -34,3 +34,17 @@ test("Match unambiguous records and preserve personal names",()=>{
     assert.equal(r.title,"Mystery trail")
     assert.equal(r.group,"Other")
 })
+test("Live log skips missed events and invalid rows, never invents sightings",()=>{
+    const e={seen:"M31",observed:"2026-12-21T21:30-06:00",place:"Test",id:"one"}
+    const rows=u.records({schema:1,entries:[null,e,{...e,notes:"Field Mode · Missed"},{...e,observed:"?"}]})
+    assert.equal(rows.length,1)
+    assert.equal(u.history(rows,catalogue)[0].title,"Andromeda Galaxy")
+    assert.equal(u.records({schema:1,entries:[]}).length,0)
+    assert.throws(()=>u.records({schema:2,entries:[]}))
+})
+test("Only valid saved profiles map to the equirectangular Earth",()=>{
+    const pins=u.mappable([{name:"Test",lat:45,lon:-90},{name:"Unknown",lat:91,lon:0},null])
+    assert.equal(pins.length,1)
+    assert.equal(pins[0].x,.25)
+    assert.equal(pins[0].y,.25)
+})

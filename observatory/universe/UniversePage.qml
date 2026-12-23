@@ -23,10 +23,15 @@ Item {
     readonly property string dir:Quickshell.env("OMASKY_LOG_STATE")
     property int tab:0
     property string place:""
-    property string year:"2026"
+    property string year:live?"":"2026"
     property var entries:[]
     property var items:[]
-    property var pins:[]
+    property bool live:false
+    property var profiles:[]
+    property var demoPins:[]
+    readonly property var sites:H.mappable(profiles)
+    readonly property var pins:live?sites.map(p=>p.name):demoPins
+    readonly property var locations:H.unique(pins.concat(log.map(e=>e.place)))
     property var favourites:[]
     property string selected:""
     property string filter:"All"
@@ -65,20 +70,26 @@ Item {
         saveStars.setText(JSON.stringify(favourites))
     }
     function saveReview(){
+        if(!sheet.item)return
         const name="My-Universe-"+(year||"All-years")+"-"+Date.now()+".png"
-        sheet.item.grabToImage(r=>tell(r.saveToFile(dir+"/"+name)?"Review saved in preview log":"Export failed"))
+        sheet.item.grabToImage(r=>tell(r.saveToFile(dir+"/"+name)?("Review saved in "+dir):"Export failed"))
     }
     function tell(text){notice=text;timeout.restart()}
     function choosePlace(){places.open()}
     function chooseYear(){years.open()}
     FileView {
-        path:universe.dir+"/passport.json"
-        onLoaded:{const data=JSON.parse(text());universe.items=data.items;universe.pins=data.sites}
+        path:universe.live?Quickshell.env("OMANOVA_PASSPORT"):universe.dir+"/passport.json"
+        onLoaded:{const data=JSON.parse(text());universe.items=data.items;universe.demoPins=data.sites}
     }
     FileView {
         path:universe.dir+"/observations.json";watchChanges:true
         onFileChanged:reload()
-        onLoaded:universe.entries=JSON.parse(text()).entries
+        printErrors:false
+        onLoaded:{
+            try {universe.entries=H.records(JSON.parse(text()))}
+            catch(error){universe.entries=[];universe.tell("Unable to read the observing log")}
+        }
+        onLoadFailed:error=>{universe.entries=[];universe.tell("Observing log unavailable")}
     }
     FileView {
         id:savedPhotos;path:universe.dir+"/universe-photos.json";printErrors:false;atomicWrites:true
@@ -101,7 +112,7 @@ Item {
     }
     Select {
         id:places;x:universe.width-375;y:0
-        Repeater {model:["All locations"].concat(H.unique(universe.log.map(e=>e.place)))
+        Repeater {model:["All locations"].concat(universe.locations)
             Option {required property string modelData;required property int index;text:modelData;onTriggered:{universe.place=index?text:"";universe.selected=""}}
         }
     }
@@ -169,7 +180,7 @@ Item {
                     onClicked:{
                         if(!modelData.earned)return
                         const name=modelData.name.replace(/ /g,"-")+".png"
-                        badge.grabToImage(r=>universe.tell(r.saveToFile(universe.dir+"/"+name)?"Saved "+name+" in preview log":"Patch export failed"),Qt.size(306,306))
+                        badge.grabToImage(r=>universe.tell(r.saveToFile(universe.dir+"/"+name)?"Saved "+name+" in "+universe.dir:"Patch export failed"),Qt.size(306,306))
                         gallery.close()
                     }
                 }

@@ -61,6 +61,10 @@ def journal(rows):
 
 
 if __name__=='__main__':
+    import sys
+    if sys.argv[1:]==['--catalogue-only']:
+        print(json.dumps(dict(items=catalogue(),sites=[])))
+        raise SystemExit
     state=ROOT/'.preview/universe/observing-log'
     if state.resolve()!=state.absolute():
         raise SystemExit('Preview folders must be local')
