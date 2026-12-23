@@ -192,7 +192,16 @@ Item {
                     background:Rectangle {radius:10;color:App.Palette.field;border.color:award.hovered||award.visualFocus?universe.cyan:App.Palette.line}
                     contentItem:ColumnLayout {
                         spacing:3
-                        Patch {id:badge;number:award.modelData.id;Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0;opacity:award.modelData.earned?1:.33}
+                        Item {
+                            Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0
+                            Patch {
+                                id:badge
+                                anchors.centerIn:parent
+                                width:Math.min(parent.width,parent.height);height:width
+                                number:award.modelData.id
+                                opacity:award.modelData.earned?1:.33
+                            }
+                        }
                         Text {Layout.alignment:Qt.AlignHCenter;text:award.modelData.name;color:universe.ink;font.bold:true;font.pixelSize:16}
                         Text {Layout.fillWidth:true;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap;text:award.modelData.rule;color:universe.muted;font.pixelSize:13}
                         Text {Layout.alignment:Qt.AlignHCenter;text:award.modelData.earned?"Save patch PNG":award.modelData.count+" / "+award.modelData.goal;color:universe.cyan;font.pixelSize:14}

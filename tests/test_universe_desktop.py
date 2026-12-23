@@ -78,3 +78,9 @@ class UniverseDesktop(unittest.TestCase):
             width, height, colours = map(int, values.split())
             self.assertEqual((width, height), (306, 306))
             self.assertGreater(colours, 100, "Blank or transparent mission patch")
+            # The gallery cell is rectangular. Preserve the original square artwork.
+            bounds = subprocess.check_output(
+                ["magick", str(patch), "-alpha", "extract", "-threshold", "50%",
+                 "-bordercolor", "black", "-border", "1", "-trim", "-format", "%w %h", "info:"],
+                text=True, env=env)
+            self.assertEqual(bounds, "306 306", "Patch was letterboxed or stretched")
