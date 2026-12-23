@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — The Week Ahead
+
+- Compare seven nights and two locations with local times, saved horizons and eight observing modes.
+- Save plans, open My Night or Imaging Studio and export calendar, HTML and PNG files.
+- Show detailed Moon phases across the Observatory and Mission Control.
+- Request nine forecast days when weather is enabled, reuse fresh trip forecasts offline and show local fetch times.
+- Fix the brief false expiry warning on startup and select the best supported night immediately.
+- [Release notes](docs/RELEASE-0.6.0.md) · [Gallery](docs/SCREENSHOTS-0.6.0.md)
+
 ## 0.5.0 — Orbital Watch
 
 - Select and pin tracks on a rotating Earth, identify overhead candidates and compare apparent pairs.

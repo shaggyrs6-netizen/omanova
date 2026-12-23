@@ -1,14 +1,24 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.5.0 · Orbital Watch](docs/screenshots/0.5.0/omanova-0.5.0.webp)
+![OMANOVA 0.6.0 · The Week Ahead](docs/screenshots/0.6.0/OMANOVA-0.6.0.png)
 
-*Release artwork. [Orbital Watch gallery](docs/SCREENSHOTS-0.5.0.md) · [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [The Week Ahead gallery](docs/SCREENSHOTS-0.6.0.md) · [Orbital Watch gallery](docs/SCREENSHOTS-0.5.0.md) · [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-## New in 0.5.0 · Orbital Watch
+## New in 0.6.0 · The Week Ahead
+
+Which night is worth staying up for? Open **The Week Ahead** under Tonight to compare seven nights, see when targets clear your skyline and check whether a trip would buy you more observing time.
+
+Choose from eight observing modes, save a night or export it as a calendar file, printable guide or PNG. Weather downloads stay opt-in. A fresh destination forecast remains available after reopening. The new Moon graphics follow the calculated phase and illumination.
+
+[Download 0.6.0](https://github.com/shaggyrs6-netizen/omanova/releases/tag/v0.6.0) · [Release notes](docs/RELEASE-0.6.0.md) · [Six screenshots](docs/SCREENSHOTS-0.6.0.md)
+
+![The Pleiades above a sample site's skyline](docs/screenshots/0.6.0/01-overview.png)
+
+## Orbital Watch
 
 What's moving across your sky? Open **Orbit → Orbital Watch** to check for bright passes above your skyline. Pick a track on the rotating Earth and pin four more to compare. Use **Overhead** to narrow the list by compass direction. Optional 15-minute reminders work while Observatory is open.
 
