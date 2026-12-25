@@ -1,14 +1,28 @@
 # <img src="assets/omanova-logo.svg" width="48" height="36" alt=""> OMANOVA
 
-![OMANOVA 0.6.0 · The Week Ahead](docs/screenshots/0.6.0/OMANOVA-0.6.0.png)
+![OMANOVA 0.7.0 · My Universe](docs/screenshots/0.7.0/OMANOVA-0.7.0.png)
 
-*Release artwork. [The Week Ahead gallery](docs/SCREENSHOTS-0.6.0.md) · [Orbital Watch gallery](docs/SCREENSHOTS-0.5.0.md) · [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
+*Release artwork. [My Universe gallery](docs/SCREENSHOTS-0.7.0.md) · [The Week Ahead gallery](docs/SCREENSHOTS-0.6.0.md) · [Orbital Watch gallery](docs/SCREENSHOTS-0.5.0.md) · [Imaging Studio screenshots](docs/SCREENSHOTS-0.4.0.md) · [Desktop gallery](docs/SCREENSHOTS-0.3.0.md) · [Observatory gallery](docs/SCREENSHOTS-0.2.0.md) · [Star-chart data attribution](observatory/final_sky/HYG-LICENSE.md).*
 
 OMANOVA is a local astronomy Observatory and bar widget for Omarchy Quattro.
 Left-click the widget to open the resizable Observatory. Middle-click for the
 compact fallback. Set your observing location manually under **Settings**.
 
-## New in 0.6.0 · The Week Ahead
+## New in 0.7.0 · My Universe
+
+Where were you when you first saw Saturn’s rings? Open **Observing → My Universe** to explore your local observing log.
+
+- **Overview** shows the objects, nights and places you’ve recorded. Explore the Messier sky map and save a PNG review.
+- **Astronomy Passport** tracks 238 targets across eight collections. Choose an unseen target, add it to My Night or log a sighting to earn your first mission patch. There are 12 to collect.
+- **My Journey** connects dated observations to an offline map. Revisit notes, mark favourites and link local photos.
+
+**Live Orbit** now follows the ISS or Tiangong around the globe. Switch to your observing site or a flat map. If orbital data expires, the app explains why and links to Downloads. Starlink Trains now checks a shared catalogue for recent launches.
+
+[Download 0.7.0](https://github.com/shaggyrs6-netizen/omanova/releases/tag/v0.7.0) · [Release notes](docs/RELEASE-0.7.0.md) · [Nine screenshots](docs/SCREENSHOTS-0.7.0.md)
+
+![Astronomy Passport showing the Andromeda Galaxy in a sample journal](docs/screenshots/0.7.0/02-passport.png)
+
+## The Week Ahead
 
 Which night is worth staying up for? Open **The Week Ahead** under Tonight to compare seven nights, see when targets clear your skyline and check whether a trip would buy you more observing time.
 
@@ -237,7 +251,7 @@ the NASA/JPL DE440s ephemeris over HTTPS with a SHA-256 check.
 From a terminal, choose a permanent directory for the checkout:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/shaggyrs6-netizen/omanova.git
+git clone --branch v0.7.0 https://github.com/shaggyrs6-netizen/omanova.git
 cd omanova
 ./install
 ```
