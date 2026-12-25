@@ -105,6 +105,7 @@ QtObject {
     readonly property bool useMiles: data?.settings?.distance_unit === "mi"
     readonly property bool snapshotStale: !fixture && !!data &&
         (!Number.isFinite(Date.parse(data.generated)) || now - Date.parse(data.generated) > 180000 || now < Date.parse(data.generated))
+    readonly property string orbitalStatus: fixture ? "" : Tonight.orbitStatus(data, now)
     readonly property string runtimeStatus: Tonight.runtimeStatus(data, now, fixture)
     property var installedRuntime: null
     readonly property var runningRuntime: data?.runtime || null

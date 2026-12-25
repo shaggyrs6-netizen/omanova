@@ -796,9 +796,11 @@ Run `./preview-trains --live` for the saved observing point or `--fixture`
 for the simulated Nashville example. The separate preview honours orbital
 download consent. Recent successful Starlink launches come from Launch
 Library 2, with tentative launches read from the existing cached schedule.
-CelesTrak's mission-specific supplemental data associates a group number
-with an international launch designator. Predictions use separately
-catalogued Starlink member elements for that designator. Deployment-stack
+OMANOVA matches Launch Library's international launch designator against
+CelesTrak's shared Last 30 Days catalogue, cached for at least two hours.
+Missing launch IDs or members leave visibility unconfirmed without a separate
+request for a potentially missing deployment file. HTTP errors still pause
+CelesTrak downloads until manual review in Settings → Downloads. Deployment-stack
 or single-satellite placeholders alone cannot establish a train.
 
 The experimental screen checks launches up to 14 days old and the next 24

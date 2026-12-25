@@ -31,6 +31,24 @@ Item {
  readonly property var station: dataSet?.stations?.[stationIndex] || null
  readonly property bool expired: !!dataSet && !fixture && (clock<Date.parse(dataSet.generated)||clock-Date.parse(dataSet.generated)>(section==="live"?30000:section==="transits"?300000:3600000))
  readonly property string title: ({chart:"Star Chart",live:"Live Orbit",polar:"Polar Alignment",transits:"Station Transits"})[section]
+ signal openDownloads()
+ readonly property var pauseInfo:skyModel.data?.settings?.online ? skyModel.data?.orbitalPause : null
+ readonly property string positionWarning:{
+  if(section!=="live" || fixture)return ""
+  let details=[]
+  if(pauseInfo?.paused)
+   details.push("Orbital downloads paused · "+pauseInfo.source+" · "+pauseInfo.error+". Review in Downloads, then resume manually when available.")
+  if(expired)details.push("Calculation expired. Refresh locally to recalculate.")
+  else if(station && !station.usable){
+   const reason=station.ageHours>48?"elements are "+Math.floor(station.ageHours)+" h old (48 h limit)":
+    station.ageHours < -6?"element time is too far in the future":"position could not be calculated"
+   details.push(station.name+" hidden · "+reason+".")
+  }else if(!station && dataSet)details.push("No station elements cached.")
+  if((!station || !station.usable) && dataSet && !expired)
+   details.push(skyModel.data?.settings?.online?"Refresh locally only uses cached data.":"Enable orbital downloads for new positions.")
+  if(!details.length && skyModel.orbitalStatus)details.push(skyModel.orbitalStatus+" · check Downloads.")
+  return details.join(" ")
+ }
  signal openEquipment()
  signal openMyNight()
  property real chartAnchor: 0
@@ -164,6 +182,7 @@ Item {
      }
      App.MissionAction {selected:root.controlsOpen;text:root.controlsOpen?qsTr("Hide controls"):qsTr("Chart controls");onClicked:root.controlsOpen=!root.controlsOpen}
     }
+    Copy {visible:!!root.positionWarning;text:root.positionWarning;color:App.Palette.warning;font.bold:true}
     Flow {visible:root.section!=="chart" || root.controlsOpen;Layout.fillWidth:true;spacing:8
      App.MissionAction {visible:root.section==="chart" && root.width<750; text:"Constellations"; selected:skyChart.guides; onClicked:skyChart.guides=!skyChart.guides}
      App.MissionAction {visible:root.section==="chart" && root.width<630; text:"Labels"; selected:skyChart.names; onClicked:skyChart.names=!skyChart.names}
@@ -171,6 +190,7 @@ Item {
       Action {required property var modelData;text:(root.source===modelData.id?"● ":"")+modelData.label;onClicked:{root.source=modelData.id;root.dataSet=null;root.resetChartClock();if(root.section!=="transits")root.request()}}
      }
      App.MissionAction {visible:root.section==="live";text:"Refresh locally";enabled:!job.running;onClicked:root.request()}
+     App.MissionAction {visible:root.section==="live"&&!root.fixture;text:"Open Downloads";onClicked:root.openDownloads()}
      TripControls.TripChoice {
       visible:root.section==="chart";width:210
       Accessible.name:qsTr("Select chart object")
@@ -438,6 +458,7 @@ Item {
     }
     }
     OrbitComponents.StationView {
+     id:stationView
      visible:root.section==="live" && !!root.dataSet
      Layout.fillWidth:true
      station:root.station
@@ -472,7 +493,18 @@ Item {
    }
   }
  }
- IpcHandler {target:"omanova-final-sky";function summary():string{return JSON.stringify({section:root.section,busy:job.running||chartDelay.running,ready:!!root.dataSet,chartTime:root.dataSet?.time,error:root.result,stars:root.dataSet?.stars?.length,objects:root.dataSet?.objects?.length,stations:root.dataSet?.stations?.length,events:root.dataSet?.events?.length,expired:root.expired,satellitesOn:root.satellitesOn,layerCurrent:root.layerCurrent,satelliteCount:root.dataSet?.satellites?.objects?.length,markers:(root.dataSet?.satellites?.objects||[]).filter(s=>s.el>=0&&(!root.visibleOnly||s.potential)).length,selection:root.fixture?skyChart.selection:""})}
+ IpcHandler {target:"omanova-final-sky"
+  function selectStation(index:int):bool {
+   if(root.section!=="live" || !root.dataSet?.stations?.[index])return false
+   root.stationIndex=index
+   return true
+  }
+  function orbitStatus():string {
+   const p=stationView.position
+   return JSON.stringify({shown:stationView.visible && !!p,station:p?.name,age:p?.ageHours,
+     points:p?.track?.length,warning:root.positionWarning,expired:root.expired})
+  }
+  function summary():string{return JSON.stringify({section:root.section,busy:job.running||chartDelay.running,ready:!!root.dataSet,chartTime:root.dataSet?.time,error:root.result,stars:root.dataSet?.stars?.length,objects:root.dataSet?.objects?.length,stations:root.dataSet?.stations?.length,events:root.dataSet?.events?.length,expired:root.expired,satellitesOn:root.satellitesOn,layerCurrent:root.layerCurrent,satelliteCount:root.dataSet?.satellites?.objects?.length,markers:(root.dataSet?.satellites?.objects||[]).filter(s=>s.el>=0&&(!root.visibleOnly||s.potential)).length,selection:root.fixture?skyChart.selection:""})}
   function sampleChartOffset(minutes:int):bool {if(!root.fixture||root.section!=="chart"||!root.chartAnchor)return false;root.moveChartClock(minutes);return true}
   function sampleScroll(y:int):bool {if(!root.fixture)return false;scroll.contentItem.contentY=Math.max(0,Math.min(y,scroll.contentHeight-scroll.height));return true}
   function sampleFilter(potential:bool):bool {if(!root.fixture)return false;root.visibleOnly=potential;return true}

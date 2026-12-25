@@ -406,7 +406,7 @@ ShellRoot {
                         text: ui.pageId==="universe" ? (shell.universeTrial?"Sample data":"Local log") : shell.weekCopy ? "Private copy" : sky.fixture ? "Sample" : sky.runtimeStatus
                         padding: 6
                         Rectangle { anchors.fill:parent; color:"transparent"; border.color:ui.line; radius:6 }
-                        color: ui.snapshotStale ? ui.amber : ui.muted
+                        color: ui.snapshotStale || (ui.pageId!=="universe" && !!sky.orbitalStatus) ? ui.amber : ui.muted
                         visible: ui.width > 690
                         Layout.maximumWidth: 180
                         elide: Text.ElideRight
@@ -725,7 +725,7 @@ ShellRoot {
                     id: finalSkyLoader
                     Layout.fillWidth:true;Layout.fillHeight:true
                     visible:["star-chart","live-orbit","polar","transits"].includes(ui.pageId);active:visible
-                    sourceComponent:Component { FinalSkyPages.FinalSkyPage {skyModel:sky;nightEditor:myNightLoader.item;onOpenMyNight:ui.navigate("my-night");onOpenEquipment:ui.navigate("equipment");section:({"star-chart":"chart","live-orbit":"live",polar:"polar",transits:"transits"})[ui.pageId] || "chart"} }
+                    sourceComponent:Component { FinalSkyPages.FinalSkyPage {skyModel:sky;onOpenDownloads:ui.navigate("settings");nightEditor:myNightLoader.item;onOpenMyNight:ui.navigate("my-night");onOpenEquipment:ui.navigate("equipment");section:({"star-chart":"chart","live-orbit":"live",polar:"polar",transits:"transits"})[ui.pageId] || "chart"} }
                 }
                 Loader {
                     id: planetLoader

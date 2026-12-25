@@ -1,5 +1,7 @@
 """Experimental local train geometry for individually tracked deployment members."""
 from contextlib import closing
+import csv
+from io import StringIO
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import re
@@ -13,11 +15,11 @@ sys.path.insert(0, str(ROOT))
 
 from astronomy import DIRECTIONS, iso, station_rows, utc
 from observatory.events.launches import BASE, normalise
-from worker import DEFAULT_STATE, get_json, location, lock, read, settings_at, orbital_feed, update_source, write
+from worker import DEFAULT_STATE, get_bytes, get_json, location, lock, read, settings_at, orbital_feed, update_source, write
 
 RECENT = BASE + "previous/?search=Starlink&limit=5&mode=detailed"
-SUP = "https://celestrak.org/NORAD/elements/supplemental/"
 GP = "https://celestrak.org/NORAD/elements/"
+RECENT_ORBITS = GP + "gp.php?GROUP=last-30-days&FORMAT=csv"
 GROUP = re.compile(r"\bStarlink Group (\d{1,2}-\d{1,3})\b", re.I)
 PREFIX = re.compile(r"(\d{4}-\d{3})[A-Z]+")
 MEMBER = re.compile(r"STARLINK-\d+", re.I)
@@ -104,13 +106,42 @@ def train_windows(eph, ts, site, elements, now):
             for run in runs if len(run) >= 2]
 
 
+def recent_orbits():
+    """Fetch one published group. A new launch may have no catalogued members yet."""
+    raw = get_bytes(RECENT_ORBITS, max_bytes=2_000_000)
+    rows = csv.DictReader(StringIO(raw.decode("utf-8-sig").strip()))
+    required = {"NORAD_CAT_ID", "OBJECT_ID", "OBJECT_NAME", "EPOCH", "MEAN_MOTION"}
+    if not required.issubset(rows.fieldnames or []):
+        raise ValueError("Unexpected recent launches feed")
+    members = []
+    try:
+        for row in rows:
+            if not MEMBER.fullmatch((row.get("OBJECT_NAME") or "").strip()):
+                continue
+            if not PREFIX.fullmatch(row.get("OBJECT_ID") or ""):
+                continue
+            if len(members) >= 2000:
+                raise ValueError("Too many recent members")
+            row["NORAD_CAT_ID"] = int(row["NORAD_CAT_ID"])
+            row["OBJECT_NAME"] = row["OBJECT_NAME"].strip()
+            members.append(row)
+    except csv.Error as exc:
+        raise ValueError("Invalid recent launches CSV") from exc
+    return members
+
+
+def validate_members(rows):
+    if not isinstance(rows, list):
+        raise ValueError("Invalid member list")
+
+
 def cached(state, key, url, validate, now, online, observer_state=DEFAULT_STATE):
     with lock(state):
         path = state / f"{key}.json"
         cache = read(path, {})
         before = cache.copy()
-        if online and url.startswith((GP, SUP)):
-            orbital_feed(observer_state, cache, datetime.now(UTC), lambda: get_json(url), validate, "Starlink trains")
+        if online and url == RECENT_ORBITS:
+            orbital_feed(observer_state, cache, datetime.now(UTC), recent_orbits, validate, "Starlink trains")
         elif online:
             update_source(cache, now, timedelta(hours=2), lambda: get_json(url), validate)
         if cache != before:
@@ -129,6 +160,9 @@ def recent_launches(data):
 
 def live_rows(eph, ts, site, state, now, online, launch_downloads, observer_state=DEFAULT_STATE):
     recent = cached(state, "recent", RECENT, recent_launches, now, launch_downloads)
+    prefixes = {row.get("id"):row.get("launch_designator") for row in (recent or {}).get("results", [])
+                if isinstance(row, dict) and isinstance(row.get("id"), str)}
+    catalogue = None
     output = []
     for launch in (normalise(recent) if recent else []):
         batch = batch_for(launch)
@@ -138,12 +172,14 @@ def live_rows(eph, ts, site, state, now, online, launch_downloads, observer_stat
         row = {"name": f"Starlink Group {batch}", "net": launch["net"], "source": launch["source"],
                "reason": "No usable launch-linked member elements.", "windows": [], "members": 0}
         try:
-            group = cached(state, f"group-{batch}", SUP + f"sup-gp.php?FILE=starlink-g{batch}&FORMAT=JSON",
-                           lambda rows: designator(rows, batch, launched), now, online, observer_state)
-            prefix = designator(group, batch, launched)
-            row["orbitSource"] = SUP + f"table.php?FILE=starlink-g{batch}"
-            data = cached(state, f"objects-{prefix}", GP + f"gp.php?INTDES={prefix}&FORMAT=JSON",
-                          lambda rows: individual_elements(rows, prefix, ts, now, launched), now, online, observer_state)
+            prefix = prefixes.get(launch["id"])
+            if not isinstance(prefix, str) or not re.fullmatch(r"\d{4}-\d{3}", prefix) or not prefix.startswith(str(launched.year)):
+                raise ValueError("Unconfirmed launch designator")
+            if catalogue is None:
+                catalogue = cached(state, "recent-members", RECENT_ORBITS, validate_members,
+                                   now, online, observer_state) or []
+            row["orbitSource"] = GP + "table.php?GROUP=last-30-days"
+            data = [item for item in catalogue if item["OBJECT_ID"].startswith(prefix)]
             elements = individual_elements(data, prefix, ts, now, launched)
         except (ValueError, KeyError, TypeError):
             elements = {}

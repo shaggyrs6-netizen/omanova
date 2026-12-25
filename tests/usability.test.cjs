@@ -44,3 +44,15 @@ test('Mission Control covers each page once and never offers disabled shortcuts'
   }
  }
 });
+
+test('Worker heartbeat never masks paused, missing or expired station elements',()=>{
+ const now=Date.now(), stamp=h=>new Date(now-h*3600000).toISOString()
+ const s={generated:stamp(0),place:{},settings:{online:true},stationEpochs:{25544:stamp(48),48274:stamp(3)}}
+ const status=()=>night.runtimeStatus(s,now,false)
+ assert.equal(status(),'Snapshot current')
+ s.stationEpochs[25544]=stamp(49);assert.equal(status(),'Orbits stale')
+ s.orbitalPause={paused:true};assert.equal(status(),'Orbits paused')
+ s.orbitalPause=null;s.stationEpochs[25544]=stamp(-7);assert.equal(status(),'Orbit time invalid')
+ delete s.stationEpochs[25544];assert.equal(status(),'Orbits missing')
+ s.settings.online=false;assert.equal(status(),'Orbits off')
+})

@@ -10,6 +10,18 @@ function select(rows, now, stale, interests, match, end) {
     eligible.sort((a,b) => Date.parse(a.start)-Date.parse(b.start) || b.score-a.score);
     return [first].concat(eligible).slice(0,5);
 }
+function orbitStatus(data, now) {
+    if (!data || data.demo || !data.place) return "";
+    if (data.settings?.online && data.orbitalPause?.paused) return "Orbits paused";
+    if (data.stationEpochs) {
+        const ages = ["25544", "48274"].map(id => (now-Date.parse(data.stationEpochs[id]))/3600000);
+        if (ages.some(age => !Number.isFinite(age))) return data.settings?.online ? "Orbits missing" : "Orbits off";
+        if (ages.some(age => age < -6)) return "Orbit time invalid";
+        if (ages.some(age => age > 48)) return "Orbits stale";
+    }
+    if (data.settings?.online && data.orbit_error) return "Orbit update failed";
+    return "";
+}
 function runtimeStatus(data, now, fixture) {
     if(fixture) return "Sample data";
     if(!data) return "Waiting for worker data";
@@ -17,7 +29,7 @@ function runtimeStatus(data, now, fixture) {
     if(!Number.isFinite(age)) return "Snapshot time invalid";
     if(age<0) return "Snapshot clock mismatch";
     if(age>180000) return "Snapshot stale · check worker";
-    return "Snapshot current";
+    return orbitStatus(data, now) || "Snapshot current";
 }
 function sameBuild(a,b) {
     if(!a || !b) return null;

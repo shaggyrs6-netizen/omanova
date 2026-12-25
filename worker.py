@@ -46,6 +46,10 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def get_json(url, *, max_bytes=524288):
+    return json.loads(get_bytes(url, max_bytes=max_bytes))
+
+
+def get_bytes(url, *, max_bytes):
     opener = build_opener(NoRedirect(), HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where())))
     with opener.open(Request(url, headers={"User-Agent": "OMANOVA/0.1 local prototype"}), timeout=10) as reply:
         if reply.status != 200:
@@ -53,7 +57,7 @@ def get_json(url, *, max_bytes=524288):
         content = reply.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise ValueError("Response exceeds size limit")
-    return json.loads(content)
+    return content
 
 
 def read(path, default):
@@ -324,6 +328,7 @@ def build_snapshot(state, fixture=False):
             except (ValueError, TypeError, KeyError):
                 weather["error"] = "Cached forecast invalid"
 
+    epochs = {}
     status = "Set a manual observing location"
     if place:
         status = "Enable orbital downloads or load a fixture" if not settings["online"] else "Waiting for orbital elements"
@@ -331,6 +336,7 @@ def build_snapshot(state, fixture=False):
             status = f"Orbital refresh paused · {orbit['error']}" if orbit.get("blocked") else f"Orbital refresh · {orbit['error']}"
         if orbit.get("data"):
             try:
+                epochs = {str(key):iso(utc(row["EPOCH"])) for key,row in station_rows(orbit["data"],ts).items()}
                 with closing(load_file(str(ROOT / "assets/de440s.bsp"))) as eph:
                     events = predict(orbit["data"], ts, eph, place, now)
                 if not orbit.get("error"):
@@ -345,7 +351,7 @@ def build_snapshot(state, fixture=False):
             window["conditions"] = classify(window, hours, weather.get("fetched"), now, settings["weather"])
     snapshot = {"schema_version": 1, "generated": iso(now), "demo": fixture, "status": status,
                 "runtime": runtime_identity(),
-                "place": place, "settings": settings, "orbit_fetched": orbit.get("fetched"),
+                "place": place, "settings": settings, "orbit_fetched": orbit.get("fetched"), "stationEpochs": epochs,
                 "orbitalPause": pause if pause.get("paused") else None,
                 "orbit_error": orbit.get("error", "") if settings["online"] else "",
                 "orbit_next": orbit.get("next") if not pause.get("paused") else None,
