@@ -9,6 +9,7 @@ GridLayout {
     required property bool expired
     required property var formatDistance
     property bool flat: false
+    property bool follow: true
     signal selectStation(int index)
     readonly property var position: station?.usable && !expired ? station : null
     readonly property color tint: station?.name === "Tiangong" ? App.Palette.warning : App.Palette.accent
@@ -32,7 +33,16 @@ GridLayout {
         implicitHeight: view.columns === 2 ? 425 : 340
         RowLayout {
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
-            Readout { text: qsTr("Ground track"); font.bold: true; font.pixelSize: 18 }
+            Readout {
+                text: view.flat || !view.position ? qsTr("Ground track") :
+                      view.follow ? qsTr("Following %1").arg(view.station.name) : qsTr("Observer view")
+                font.bold:true; font.pixelSize:16
+            }
+            App.MissionAction {
+                visible:!view.flat && !!view.position
+                text:view.follow ? qsTr("Centre on site") : qsTr("Follow station")
+                onClicked:view.follow=!view.follow
+            }
             App.MissionAction {
                 text: view.flat ? qsTr("Globe") : qsTr("Flat map")
                 onClicked: view.flat = !view.flat
@@ -43,6 +53,7 @@ GridLayout {
             visible: !view.flat
             observer: view.dataSet?.observer || null
             overview: true
+            followStation: view.follow
             accent: view.tint
             sample: view.position
             selected: view.position ? {track:view.position.track, pass:[]} : null

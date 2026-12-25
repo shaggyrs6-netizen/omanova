@@ -9,17 +9,22 @@ Item {
     property bool hideObserver: false
     property bool overview: false
     property var observer: null
+    // Tracking a station changes the camera, never the observing location.
+    property bool followStation: false
+    readonly property var focusPoint: followStation && sample ? sample : observer
     property var selected: null
     property var sample: null
     property color accent: App.Palette.accent
     property var coastlines: []
     readonly property real radius: Math.min(width, height) * 0.455
-    readonly property real centreLon: (observer?.lon ?? 0) * Math.PI / 180
-    readonly property real centreLat: (observer?.lat ?? 20) * Math.PI / 180
+    readonly property real centreLon: (focusPoint?.lon ?? 0) * Math.PI / 180
+    readonly property real centreLat: (focusPoint?.lat ?? 20) * Math.PI / 180
     readonly property bool textured: App.Palette.observingMode === "normal" && earth.status === Image.Ready &&
         disc.status !== ShaderEffect.Error && GraphicsInfo.api !== GraphicsInfo.Software
     Accessible.name: qsTr("Earth globe showing the observer, station footprint and predicted ground tracks")
 
+    onCentreLonChanged: overlay.requestPaint()
+    onCentreLatChanged: overlay.requestPaint()
     onObserverChanged: overlay.requestPaint()
     onSelectedChanged: overlay.requestPaint()
     onSampleChanged: overlay.requestPaint()
@@ -152,7 +157,10 @@ Item {
             c.stroke()
             c.restore()
 
-            if (observer && !hideObserver) {
+            const home = observer && !hideObserver ? project(observer.lon,observer.lat) : null
+            if (home?.front) {
+                c.save()
+                c.translate(home.x-x,home.y-y)
                 c.fillStyle = App.Palette.ink
                 c.beginPath()
                 c.moveTo(x, y - 5); c.lineTo(x + 5, y)
@@ -162,6 +170,7 @@ Item {
                 c.lineWidth = 1.4
                 c.strokeStyle = App.Palette.background
                 c.stroke()
+                c.restore()
             }
             if (sample) {
                 const station = project(sample.lon, sample.lat)
